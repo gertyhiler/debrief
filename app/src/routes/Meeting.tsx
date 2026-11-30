@@ -131,6 +131,7 @@ export function MeetingPage() {
   const m = detail.meeting;
   const processing = m.status === "processing" || stage !== null;
   const recording = m.status === "recording";
+  const summaryBusy = stage === "summary";
   const hasClean = detail.segments.some((s) => s.clean_text);
   const useClean = (view ?? "clean") === "clean" && hasClean;
   const speakers = detail.speakers.filter((sp) => !dismissed.includes(sp.label));
@@ -449,24 +450,31 @@ export function MeetingPage() {
 
           {tab === "summary" && !recording && (
             <div>
-              <div className="mb-4 flex items-center gap-2">
+              <div className="mb-4 flex flex-wrap items-center gap-2">
                 <select
                   value={templateId || summary?.template_id || "general"}
                   onChange={(e) => setTemplateId(e.target.value)}
-                  className="focus-ring h-8 rounded-md border border-line-2 bg-canvas px-2 text-[13px]"
+                  className="focus-ring h-8 max-w-full rounded-md border border-line-2 bg-canvas px-2 text-[13px]"
                 >
                   {templates.map((t) => (
                     <option key={t.id} value={t.id}>{t.name}</option>
                   ))}
                 </select>
-                <Button variant="outline" size="sm" disabled={stage === "summary" || detail.segments.length === 0} onClick={() => { setStage("summary"); void cmd.generateSummary(m.id, templateId || undefined).catch((e) => { setStage(null); alert(String(e)); }); }}>
-                  <Sparkles size={14} /> {summary ? "Regenerate" : "Generate"}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="min-w-32"
+                  disabled={summaryBusy || detail.segments.length === 0}
+                  aria-busy={summaryBusy}
+                  onClick={() => { setStage("summary"); void cmd.generateSummary(m.id, templateId || undefined).catch((e) => { setStage(null); alert(String(e)); }); }}
+                >
+                  {summaryBusy ? <Spinner className="h-3.5 w-3.5" /> : <Sparkles size={14} />}
+                  {summaryBusy ? "Generating…" : summary ? "Regenerate" : "Generate"}
                 </Button>
-                {stage === "summary" && <span className="inline-flex items-center gap-2 text-[12px] text-ink-3"><Spinner className="h-3 w-3" /> writing...</span>}
                 <Button variant="outline" size="sm" disabled={followupBusy || !hasText} onClick={() => void draftFollowup()} title="Draft a follow-up email from these notes with the local AI">
                   {followupBusy ? <Spinner className="h-3.5 w-3.5" /> : <Mail size={14} />} Follow-up email
                 </Button>
-                {summary && <span className="ml-auto text-[11px] text-ink-3">{summary.model}</span>}
+                {summary && <span className="ml-auto max-w-full text-[11px] wrap-anywhere text-ink-3">{summary.model}</span>}
               </div>
               {followup !== null && (
                 <div className="mb-5 rounded-lg border border-line bg-canvas-2 p-3">
@@ -489,7 +497,7 @@ export function MeetingPage() {
               )}
               {summary ? (
                 <Markdown text={summary.markdown} onSeek={(ms) => player.current?.seek(ms)} />
-              ) : (
+              ) : !summaryBusy && (
                 <p className="text-sm text-ink-3">No summary yet. Pick a template and generate one.</p>
               )}
             </div>
