@@ -170,7 +170,7 @@ export function Library() {
             <EmptyState title="Nothing here." body="Drag meetings from the list onto a folder, or tag them from the meeting page." />
           )
         ) : (
-          <ul className="flex flex-col">
+          <ul className="flex flex-col gap-2">
             {meetings?.map((m, i) => (
               <li
                 key={m.id}
@@ -184,7 +184,7 @@ export function Library() {
               >
                 <Link
                   to={`/meeting/${m.id}`}
-                  className="focus-ring group flex items-center gap-4 rounded-lg border-b border-line px-3 py-3.5 transition-colors hover:bg-canvas-2"
+                  className="focus-ring group flex items-center gap-4 rounded-lg border border-line px-3 py-3.5 transition-colors hover:bg-canvas-2"
                 >
                   <div className="flex w-16 shrink-0 flex-col text-[12px] leading-tight text-ink-3">
                     <span className="font-medium text-ink-2">{fmtDate(m.started_at)}</span>

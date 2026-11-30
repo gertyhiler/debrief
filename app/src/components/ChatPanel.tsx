@@ -155,7 +155,7 @@ export function ChatPanel({ scopeKind, scopeId = null, onSeek, placeholder, clas
       </div>
 
       <form
-        className="mt-3 flex items-end gap-2 rounded-xl border border-line-2 bg-canvas p-1.5 pl-3 shadow-card focus-within:border-ink"
+        className="mt-3 flex items-center gap-2 rounded-xl border border-line-2 bg-canvas p-1.5 pl-3 shadow-card focus-within:border-ink"
         onSubmit={(e) => {
           e.preventDefault();
           void send();
@@ -172,7 +172,7 @@ export function ChatPanel({ scopeKind, scopeId = null, onSeek, placeholder, clas
           }}
           rows={1}
           placeholder="Ask Debrief..."
-          className="max-h-32 min-h-[28px] flex-1 resize-none bg-transparent py-1 text-[14px] outline-none placeholder:text-ink-3"
+          className="h-9 min-w-0 flex-1 resize-none bg-transparent py-2 text-[14px] leading-5 outline-none placeholder:text-ink-3"
         />
         {streaming ? (
           <Button variant="soft" size="icon" type="button" onClick={() => chatId && void cmd.cancelChat(chatId)} title="Stop" aria-label="Stop generating">

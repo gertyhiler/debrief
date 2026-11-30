@@ -53,15 +53,22 @@ export function SettingsPage() {
     });
   }, []);
 
+  const settingsLoaded = s !== null;
+  const micDevice = s?.mic_device ?? null;
+  const loopbackDevice = s?.loopback_device ?? null;
+
   // Live meters while on this page (paused when recording; the recorder owns the devices then).
   useEffect(() => {
-    if (!s) return;
+    if (!settingsLoaded) return;
     let stop = false;
     const loop = async () => {
       while (!stop) {
         try {
           const st = await cmd.recordingStatus();
-          if (st.state === "idle") setLevels(await cmd.sampleLevels(s.mic_device, s.loopback_device));
+          if (!stop && st.state === "idle") {
+            const sampledLevels = await cmd.sampleLevels(micDevice, loopbackDevice);
+            if (!stop) setLevels(sampledLevels);
+          }
         } catch {
           /* ignore */
         }
@@ -72,7 +79,7 @@ export function SettingsPage() {
     return () => {
       stop = true;
     };
-  }, [s?.mic_device, s?.loopback_device, s]);
+  }, [settingsLoaded, micDevice, loopbackDevice]);
 
   const update = async (patch: Partial<Settings>) => {
     if (!s) return;

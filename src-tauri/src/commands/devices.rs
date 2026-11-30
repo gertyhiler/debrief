@@ -16,8 +16,16 @@ pub fn list_audio_devices() -> AudioDevices {
 
 /// Sample current mic / system levels for ~400 ms (Settings page meters).
 #[tauri::command]
-pub fn sample_levels(mic: Option<String>, loopback: Option<String>) -> (f32, f32) {
-    hark_capture::probe::sample_levels(mic.as_deref(), loopback.as_deref(), std::time::Duration::from_millis(400))
+pub async fn sample_levels(mic: Option<String>, loopback: Option<String>) -> Result<(f32, f32), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        hark_capture::probe::sample_levels(
+            mic.as_deref(),
+            loopback.as_deref(),
+            std::time::Duration::from_millis(400),
+        )
+    })
+    .await
+    .map_err(|error| error.to_string())
 }
 
 #[derive(Serialize)]
