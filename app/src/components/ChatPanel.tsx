@@ -155,6 +155,7 @@ export function ChatPanel({ scopeKind, scopeId = null, onSeek, placeholder, clas
       </div>
 
       <form
+        data-dock-content
         className="mt-3 flex items-center gap-2 rounded-xl border border-line-2 bg-canvas p-1.5 pl-3 shadow-card focus-within:border-ink"
         onSubmit={(e) => {
           e.preventDefault();

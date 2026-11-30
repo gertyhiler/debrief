@@ -73,7 +73,7 @@ export function Transcript({
 
   let lastSpeaker: string | null | undefined = undefined;
   return (
-    <div className={cn("flex flex-col gap-1", className)} data-testid="transcript">
+    <div className={cn("flex flex-col gap-1", className)} data-dock-content data-testid="transcript">
       {segments.map((s, i) => {
         const showSpeaker = s.speaker !== lastSpeaker;
         lastSpeaker = s.speaker;

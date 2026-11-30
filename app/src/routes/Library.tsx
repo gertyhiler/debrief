@@ -1,9 +1,7 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { AudioLines, CalendarDays, ChevronDown, FileAudio, Search, Video } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { NavLink, Outlet, useMatch, useNavigate, useOutletContext } from "react-router-dom";
-import { RecordingControls } from "@/components/RecordingControls";
-import type { ShellContext } from "@/components/Shell";
+import { NavLink, Outlet, useMatch, useNavigate } from "react-router-dom";
 import { FolderTree, type Selection } from "@/components/FolderTree";
 import { Badge, Button, Input } from "@/components/ui";
 import { cn } from "@/lib/cn";
@@ -16,7 +14,6 @@ const IMPORT_EXTENSIONS = ["mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "w
 export type LibraryContext = { reloadLibrary: () => void };
 
 export function Library() {
-  const { recording, hotkey } = useOutletContext<ShellContext>();
   const selectedId = useMatch("/meeting/:id")?.params.id;
   const detailPane = useRef<HTMLDivElement>(null);
   const request = useRef(0);
@@ -227,9 +224,6 @@ export function Library() {
               })}
             </ul>
           )}
-        </div>
-        <div className="flex min-h-14 shrink-0 items-center justify-center border-t border-line px-3 py-2">
-          <RecordingControls recording={recording} hotkey={hotkey} />
         </div>
       </aside>
       <div ref={detailPane} className="min-h-0 min-w-0 overflow-y-auto" role="region" aria-label="Recording details">

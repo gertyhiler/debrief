@@ -23,6 +23,8 @@ it("keeps the recording list mounted while switching meetings and returns from S
   const library = await screen.findByRole("complementary", { name: "Recordings library" });
   const list = within(library);
   const dock = within(screen.getByRole("navigation", { name: "Main navigation" }));
+  expect(dock.getByRole("button", { name: "Record" })).toBeInTheDocument();
+  expect(list.queryByRole("button", { name: "Record" })).not.toBeInTheDocument();
   const first = await list.findByRole("link", { name: /Q4 launch planning/ });
   fireEvent.click(list.getByRole("button", { name: "All recordings" }));
   const foldersToggle = list.getByRole("button", { name: "All recordings" });

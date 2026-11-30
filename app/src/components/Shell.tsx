@@ -3,16 +3,16 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { cn } from "@/lib/cn";
 import { cmd, subscribe, type RecordingState } from "@/lib/ipc";
-import { RecordingControls } from "./RecordingControls";
+import { FloatingDock } from "./FloatingDock";
+import { RecordButton } from "./RecordButton";
 import { Toasts } from "./Toasts";
 import { UpdateBanner } from "./UpdateBanner";
-
-export type ShellContext = { recording: RecordingState; hotkey: string };
 
 export function Shell() {
   const { pathname, search } = useLocation();
   const inLibrary = pathname === "/" || pathname.startsWith("/meeting/");
   const lastLibrary = useRef("/");
+  const workspace = useRef<HTMLElement>(null);
   const [recording, setRecording] = useState<RecordingState>({ state: "idle", meeting_id: null, elapsed_ms: 0 });
   const [hotkey, setHotkey] = useState("Ctrl+Shift+R");
   const [downloads, setDownloads] = useState<Record<string, { done: number; total: number }>>({});
@@ -51,22 +51,16 @@ export function Shell() {
     : undefined;
 
   return (
-    <div className="flex h-full flex-col bg-canvas">
-      {!inLibrary && (
-        <header className="flex shrink-0 items-center justify-end border-b border-line px-5 py-2">
-          <RecordingControls recording={recording} hotkey={hotkey} />
-        </header>
-      )}
-      <main className={cn("min-h-0 flex-1", inLibrary ? "overflow-hidden" : "overflow-y-auto")}>
-        <Outlet context={{ recording, hotkey } satisfies ShellContext} />
+    <div className="relative flex h-full flex-col bg-canvas">
+      <main ref={workspace} className={cn("min-h-0 flex-1", inLibrary ? "overflow-hidden" : "overflow-y-auto")}>
+        <Outlet />
       </main>
-      <div className="relative z-20 flex shrink-0 justify-center border-t border-line bg-canvas px-3 py-2">
-        <nav aria-label="Main navigation" className="flex items-center gap-1 rounded-xl border border-line bg-canvas-2 p-1 shadow-card">
-          <DockLink to={inLibrary ? pathname + search : lastLibrary.current} active={inLibrary} icon={<BookOpen size={15} />}>Library</DockLink>
-          <DockLink to="/ask" active={pathname === "/ask"} icon={<MessageCircle size={15} />}>Ask</DockLink>
-          <DockLink to="/settings" active={pathname === "/settings"} icon={<SettingsIcon size={15} />} status={downloadStatus}>Settings</DockLink>
-        </nav>
-      </div>
+      <FloatingDock workspace={workspace}>
+        <RecordButton recording={recording} hotkey={hotkey} />
+        <DockLink to={inLibrary ? pathname + search : lastLibrary.current} active={inLibrary} icon={<BookOpen size={15} />}>Library</DockLink>
+        <DockLink to="/ask" active={pathname === "/ask"} icon={<MessageCircle size={15} />}>Ask</DockLink>
+        <DockLink to="/settings" active={pathname === "/settings"} icon={<SettingsIcon size={15} />} status={downloadStatus}>Settings</DockLink>
+      </FloatingDock>
       <Toasts />
       <UpdateBanner />
     </div>

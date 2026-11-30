@@ -199,7 +199,7 @@ export function MeetingPage() {
   return (
     <div className="@container/meeting mx-auto max-w-5xl px-6 py-6">
       {share && <ShareDialog meetingId={m.id} title={m.title} durationMs={m.duration_ms} hasVideo={!!detail.media.video} currentMs={currentMs} onClose={() => setShare(false)} />}
-      <header className="mb-6 flex flex-col gap-3 @min-[760px]/meeting:flex-row @min-[760px]/meeting:items-start @min-[760px]/meeting:justify-between @min-[760px]/meeting:gap-6">
+      <header data-dock-content className="mb-6 flex flex-col gap-3 @min-[760px]/meeting:flex-row @min-[760px]/meeting:items-start @min-[760px]/meeting:justify-between @min-[760px]/meeting:gap-6">
         <div className="min-w-0 flex-1">
           {editing ? (
             <form
@@ -346,7 +346,7 @@ export function MeetingPage() {
       )}
 
       <div className="grid gap-6 @min-[700px]/meeting:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] @min-[700px]/meeting:gap-8">
-        <div className="min-w-0 self-start @min-[700px]/meeting:sticky @min-[700px]/meeting:top-6">
+        <div data-dock-content className="min-w-0 self-start @min-[700px]/meeting:sticky @min-[700px]/meeting:top-6">
           {recording ? (
             <div className="rounded-lg border border-line bg-canvas-2 p-5">
               <div className="inline-flex items-center gap-2 text-[13px] font-medium text-ember"><span className="h-2 w-2 animate-pulse rounded-full bg-ember" /> Recording in progress</div>
@@ -386,7 +386,7 @@ export function MeetingPage() {
         </div>
 
         <div className="flex min-h-[60vh] min-w-0 flex-col">
-          <div className="mb-3 flex items-center justify-between">
+          <div data-dock-content className="mb-3 flex items-center justify-between">
             <div className="inline-flex rounded-md bg-canvas-3 p-0.5 text-[12px] font-medium">
               {(["transcript", "summary", "chat"] as const).map((t) => (
                 <button key={t} onClick={() => setTab(t)} className={`rounded px-3 py-1 capitalize ${tab === t ? "bg-canvas text-ink shadow-card" : "text-ink-3 hover:text-ink"}`}>
@@ -449,7 +449,7 @@ export function MeetingPage() {
           )}
 
           {tab === "summary" && !recording && (
-            <div>
+            <div data-dock-content>
               <div className="mb-4 flex flex-wrap items-center gap-2">
                 <select
                   value={templateId || summary?.template_id || "general"}

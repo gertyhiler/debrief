@@ -104,7 +104,7 @@ export function SettingsPage() {
   const llm = models.filter((m) => m.spec.kind === "llm");
 
   return (
-    <div className="mx-auto max-w-3xl px-8 py-8">
+    <div data-dock-content className="mx-auto max-w-3xl px-8 py-8">
       <header className="mb-8 flex items-end justify-between">
         <div>
           <h1 className="font-serif text-[34px] leading-none tracking-tight">Settings</h1>

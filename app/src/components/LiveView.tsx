@@ -49,7 +49,7 @@ export function LiveTranscript({ finals, partial }: { finals: Caption[]; partial
   }
   return (
     <div
-      className="max-h-[70vh] overflow-y-auto pr-1"
+      data-dock-content className="max-h-[70vh] overflow-y-auto pr-1"
       onScroll={(e) => {
         const el = e.currentTarget;
         setFollow(el.scrollHeight - el.scrollTop - el.clientHeight < 40);

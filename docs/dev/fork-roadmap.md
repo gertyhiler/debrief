@@ -4,7 +4,7 @@ Work in this order.
 
 ## 1. Library and navigation
 
-Keep the recording list visible to the left of the selected meeting. Reuse existing folders, tags, transcript search and deep links. Put Library, Ask and Settings in a compact bottom dock. Keep recording controls separate and place appearance settings in Settings. Decide the contents and hierarchy of the selected-meeting view separately, using client meetings, analyst discussions and meetings attended in the background.
+Keep the recording list visible to the left of the selected meeting. Reuse existing folders, tags, transcript search and deep links. Float the dock over the bottom of the window and hide it when it overlaps content until hovered or focused. Put the circular recording control before Library, Ask and Settings. Keep appearance settings in Settings. Decide the contents and hierarchy of the selected-meeting view separately, using client meetings, analyst discussions and meetings attended in the background.
 
 ## 2. Recording setup
 
