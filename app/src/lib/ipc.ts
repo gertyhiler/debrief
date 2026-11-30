@@ -307,6 +307,7 @@ export const cmd = {
   recordingStatus: () => invoke<RecordingState>("recording_status"),
   liveSnapshot: () => invoke<LiveSnapshot | null>("live_snapshot"),
   openRecordPicker: () => invoke<void>("open_record_picker"),
+  expandRecordingPopup: () => invoke<void>("expand_recording_popup"),
   dismissDetection: (appId: string, mode: "now" | "never" | "snooze") =>
     invoke<void>("dismiss_detection", { appId, mode }),
   openMain: () => invoke<void>("open_main"),

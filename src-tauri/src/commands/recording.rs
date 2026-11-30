@@ -58,6 +58,11 @@ pub fn open_record_picker(app: AppHandle) {
     recorder::open_picker(&app);
 }
 
+#[tauri::command]
+pub fn expand_recording_popup(app: AppHandle) {
+    windows::expand_popup(&app);
+}
+
 /// Captions and running notes of the recording in progress (None when idle).
 #[tauri::command]
 pub fn live_snapshot(app: AppHandle) -> Option<crate::live_feed::LiveSnapshot> {

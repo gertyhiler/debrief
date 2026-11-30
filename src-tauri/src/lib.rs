@@ -124,6 +124,7 @@ pub fn run() {
             commands::recording::recording_status,
             commands::recording::live_snapshot,
             commands::recording::open_record_picker,
+            commands::recording::expand_recording_popup,
             commands::recording::dismiss_detection,
             commands::recording::open_main,
             commands::settings::get_settings,

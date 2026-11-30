@@ -1,7 +1,15 @@
 //! Helpers for the three windows: `main`, `popup` (call detected), `recordbar`.
 
-use tauri::{AppHandle, Manager, PhysicalPosition, WebviewWindow};
+use tauri::{AppHandle, Manager, WebviewWindow};
 
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(target_os = "macos")]
+use objc2_foundation::NSSize;
+#[cfg(not(target_os = "macos"))]
+use tauri::PhysicalPosition;
+
+#[cfg(not(target_os = "macos"))]
 const MARGIN: i32 = 16;
 
 fn window(app: &AppHandle, label: &str) -> Option<WebviewWindow> {
@@ -31,12 +39,13 @@ fn monitor_rect_for_hwnd(hwnd: isize) -> Option<(i32, i32, u32, u32)> {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 fn monitor_rect_for_hwnd(_hwnd: isize) -> Option<(i32, i32, u32, u32)> {
     None
 }
 
 /// Place `w` at a screen corner of the monitor the main window is on (or primary).
+#[cfg(not(target_os = "macos"))]
 fn place(w: &WebviewWindow, bottom: bool, right: bool) {
     let monitor = w.current_monitor().ok().flatten().or_else(|| w.primary_monitor().ok().flatten());
     let Some(m) = monitor else { return };
@@ -48,8 +57,26 @@ fn place(w: &WebviewWindow, bottom: bool, right: bool) {
     let _ = w.set_position(PhysicalPosition::new(x, y));
 }
 
-/// Show the popup on the monitor that contains `hwnd` (Windows), else where the main window is.
-pub fn show_popup_near(app: &AppHandle, hwnd: isize) {
+#[cfg(target_os = "macos")]
+pub fn picker_is_focused(app: &AppHandle) -> bool {
+    window(app, "popup").is_some_and(|w| w.is_focused().unwrap_or(false))
+}
+
+/// Display the manual picker or the automatic meeting offer.
+pub fn show_popup_near(app: &AppHandle, hwnd: isize, manual: bool) {
+    #[cfg(target_os = "macos")]
+    {
+        let _ = hwnd;
+        if manual {
+            expand_popup(app);
+        } else if let Some(w) = window(app, "popup") {
+            macos::show_island(w, NSSize::new(400.0, 52.0), false);
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    let _ = manual;
+    #[cfg(not(target_os = "macos"))]
     if let Some(w) = window(app, "popup") {
         if let Some((x, y, width, height)) = monitor_rect_for_hwnd(hwnd) {
             if let Ok(size) = w.outer_size() {
@@ -65,6 +92,15 @@ pub fn show_popup_near(app: &AppHandle, hwnd: isize) {
     }
 }
 
+pub fn expand_popup(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    if let Some(w) = window(app, "popup") {
+        macos::show_island(w, NSSize::new(400.0, 212.0), true);
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+}
+
 pub fn hide_popup(app: &AppHandle) {
     if let Some(w) = window(app, "popup") {
         let _ = w.hide();
@@ -73,9 +109,14 @@ pub fn hide_popup(app: &AppHandle) {
 
 pub fn show_recordbar(app: &AppHandle) {
     if let Some(w) = window(app, "recordbar") {
-        place(&w, false, true);
-        let _ = w.show();
-        let _ = w.set_always_on_top(true);
+        #[cfg(target_os = "macos")]
+        macos::show_island(w, NSSize::new(484.0, 52.0), false);
+        #[cfg(not(target_os = "macos"))]
+        {
+            place(&w, false, true);
+            let _ = w.show();
+            let _ = w.set_always_on_top(true);
+        }
     }
 }
 

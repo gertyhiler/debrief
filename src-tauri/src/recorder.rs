@@ -247,7 +247,7 @@ pub fn open_picker(app: &AppHandle) {
             event: crate::calendar::current_event(&state).map(|e| e.title),
         },
     );
-    windows::show_popup_near(app, 0);
+    windows::show_popup_near(app, 0, true);
 }
 
 /// A stream died (device switched, unplugged, or invalidated by Windows):

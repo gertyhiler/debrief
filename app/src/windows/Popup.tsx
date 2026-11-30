@@ -1,11 +1,15 @@
-import { Circle, Video, VideoOff } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Circle, Video, VideoOff, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui";
+import { cn } from "@/lib/cn";
 import { cmd, subscribe, type Events, type VideoSource, type VideoTarget } from "@/lib/ipc";
 
 /** "Call detected - Record?" window. Nothing happens unless Record is clicked. */
 export function Popup() {
   const [det, setDet] = useState<Events["detection"] | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const startPending = useRef(false);
   const [video, setVideo] = useState(true);
   const [left, setLeft] = useState(30);
   const [sources, setSources] = useState<VideoSource[]>([]);
@@ -13,6 +17,9 @@ export function Popup() {
   const manual = det?.app === "manual";
   const isWindows = navigator.userAgent.includes("Windows");
   const isMac = navigator.userAgent.includes("Mac");
+  const compact = isMac && !manual && !reviewing;
+  const countdown = !manual && (!isMac || compact);
+  const drag = isMac ? undefined : "";
   // Audio: only the chosen window's app, or everything the computer plays. On a Mac the
   // per-app tap misses browser calls in Safari (its audio plays from a system process), so
   // it is opt-in there; Debrief falls back to everything when it finds no audio for the app.
@@ -27,54 +34,112 @@ export function Popup() {
     return subscribe("detection", (d) => {
       setDet(d);
       setLeft(30);
-      void cmd.listVideoSources(d.app === "unknown" || d.app === "manual" ? null : d.app).then((s) => {
-        setSources(s);
-        // Prefer the meeting window, else the first window (so per-app audio works), else a display.
-        setTarget(s.find((x) => x.is_meeting)?.target ?? s.find((x) => x.target.kind === "window")?.target ?? s[0]?.target ?? null);
-      });
+      setReviewing(false);
+      setSources([]);
+      setTarget(null);
+      setAppAudio(isWindows);
     });
-  }, []);
+  }, [isWindows]);
 
-  // Auto-hide countdown (detections only; a manual picker waits for you).
   useEffect(() => {
-    if (!det || manual) return;
-    const t = setInterval(() => setLeft((n) => n - 1), 1000);
-    return () => clearInterval(t);
-  }, [det, manual]);
-  useEffect(() => {
-    if (det && !manual && left <= 0) void cmd.dismissDetection(det.app, "now");
-  }, [left, det, manual]);
+    if (!det || compact) return;
+    let current = true;
+    void cmd.listVideoSources(det.app === "unknown" || manual ? null : det.app).then((next) => {
+      if (!current) return;
+      setSources(next);
+      setTarget(next.find((source) => source.is_meeting)?.target
+        ?? next.find((source) => source.target.kind === "window")?.target
+        ?? next[0]?.target ?? null);
+    }).catch(console.error);
+    return () => { current = false; };
+  }, [det, manual, compact]);
 
-  // Escape = "Not now"; Enter = Record.
   useEffect(() => {
+    if (!det || !countdown) return;
+    const timer = setInterval(() => setLeft((n) => n - 1), 1000);
+    return () => clearInterval(timer);
+  }, [det, countdown]);
+
+  async function dismiss(mode: "now" | "never") {
     if (!det) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") void cmd.dismissDetection(det.app, "now");
-      else if (e.key === "Enter" && !(e.target instanceof HTMLSelectElement)) void record();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [det, video, target]);
+    try {
+      await cmd.dismissDetection(det.app, mode);
+      setDet((current) => current === det ? null : current);
+    } catch (error) {
+      alert(String(error));
+    }
+  }
 
-  const record = async () => {
-    if (!det) return;
-    const app = det.app === "unknown" || det.app === "manual" ? undefined : det.app;
+  async function review() {
+    try {
+      await cmd.expandRecordingPopup();
+      setReviewing(true);
+    } catch (error) {
+      alert(String(error));
+    }
+  }
+
+  async function record() {
+    if (!det || startPending.current) return;
+    startPending.current = true;
+    setStarting(true);
+    const app = det.app === "unknown" || manual ? undefined : det.app;
     // The picked window always drives the audio; video only when screen capture is on.
     const audio_pid = canAppAudio && appAudio && selected?.pid != null ? selected.pid : undefined;
     try {
       await cmd.startRecording({ app, video, target: video && target ? target : undefined, audio_pid });
-    } catch (e) {
-      alert(String(e));
+      setDet((current) => current === det ? null : current);
+    } catch (error) {
+      alert(String(error));
+    } finally {
+      startPending.current = false;
+      setStarting(false);
     }
-  };
+  }
+
+  useEffect(() => {
+    if (det && countdown && left === 0) void dismiss("now");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [det, countdown, left]);
+
+  useEffect(() => {
+    if (!det) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat || startPending.current) return;
+      if (e.key === "Escape") void dismiss("now");
+      if (e.key !== "Enter" || (e.target instanceof Element && e.target.closest("button, input, select"))) return;
+      if (compact) void review();
+      else void record();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [det, compact, video, target, canAppAudio, appAudio, selected]);
 
   if (!det) return <div className="h-full" />;
 
+  if (compact) {
+    return (
+      <div role="dialog" aria-label="Meeting detected" className="flex h-full items-center gap-2 rounded-full border border-line-2 bg-canvas px-2 pr-2.5">
+        <span className="ml-2 h-2 w-2 shrink-0 rounded-full bg-moss" aria-hidden="true" />
+        <div className="min-w-0 flex-1 leading-tight">
+          <div className="truncate text-[13px] font-semibold text-ink">{det.app === "unknown" ? det.label : `${det.label} detected`}</div>
+          <div className="truncate text-[11px] text-ink-3" title={det.event || det.title}>{det.event || det.title}</div>
+        </div>
+        <Button variant="ember" size="sm" className="shrink-0 rounded-full" onClick={() => void review()}>
+          Record…
+        </Button>
+        <button type="button" aria-label="Not now" title="Not now" className="focus-ring grid h-7 w-7 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-canvas-3" onClick={() => void dismiss("now")}>
+          <X size={15} aria-hidden="true" />
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <div role="dialog" aria-label={`${det.label} detected. Record?`} className="flex h-full flex-col rounded-xl border border-line bg-canvas p-4 shadow-float" data-tauri-drag-region>
-      <div className="flex items-start justify-between gap-3" data-tauri-drag-region>
-        <div className="min-w-0" data-tauri-drag-region>
+    <div role="dialog" aria-label={manual ? det.label : `${det.label} detected. Record?`} className={cn("flex h-full flex-col border bg-canvas p-4", isMac ? "rounded-[20px] border-line-2" : "rounded-xl border-line shadow-float")} data-tauri-drag-region={drag}>
+      <div className="flex items-start justify-between gap-3" data-tauri-drag-region={drag}>
+        <div className="min-w-0" data-tauri-drag-region={drag}>
           <div className="flex items-center gap-2 text-[14px] font-semibold text-ink">
             <span className={`h-2 w-2 rounded-full ${manual ? "bg-ember" : "bg-moss"}`} />
             {manual ? det.label : `${det.label} detected`}
@@ -86,7 +151,7 @@ export function Popup() {
           aria-pressed={video}
           aria-label="Record screen video"
           onClick={() => setVideo((v) => !v)}
-          className={`focus-ring inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium ${video ? "bg-ink text-canvas" : "bg-canvas-3 text-ink-2"}`}
+          className={`focus-ring inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium ${video ? "bg-ink text-canvas" : "bg-canvas-3 text-ink-2"}`}
           title="Toggle screen video"
         >
           {video ? <Video size={12} /> : <VideoOff size={12} />} {video ? "Screen on" : "Audio only"}
@@ -118,14 +183,14 @@ export function Popup() {
         <span className="ml-auto">+ your mic</span>
       </div>
       <div className="mt-auto flex items-center gap-2">
-        <Button variant="ember" size="md" className="flex-1" onClick={() => void record()}>
+        <Button variant="ember" size="md" className="flex-1" disabled={starting} onClick={() => void record()}>
           <Circle size={12} fill="currentColor" /> Record
         </Button>
-        <Button variant="ghost" size="md" onClick={() => void cmd.dismissDetection(det.app, "now")}>
-          {manual ? "Cancel" : <>Not now <span className="ml-1 font-mono text-[11px] text-ink-3">{left}</span></>}
+        <Button variant="ghost" size="md" disabled={starting} onClick={() => void dismiss("now")}>
+          {manual ? "Cancel" : <>Not now {countdown && <span className="ml-1 font-mono text-[11px] text-ink-3">{left}</span>}</>}
         </Button>
         {!manual && (
-          <Button variant="ghost" size="md" onClick={() => void cmd.dismissDetection(det.app, "never")} title="Stop asking for this app">
+          <Button variant="ghost" size="md" disabled={starting} onClick={() => void dismiss("never")} title="Stop asking for this app">
             Never
           </Button>
         )}

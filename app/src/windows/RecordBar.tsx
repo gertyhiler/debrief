@@ -37,6 +37,8 @@ export function RecordBar() {
     };
   }, []);
 
+  const isMac = navigator.userAgent.includes("Mac");
+  const drag = isMac ? undefined : "";
   const paused = rec.state === "paused";
 
   const mark = async () => {
@@ -46,16 +48,16 @@ export function RecordBar() {
   };
 
   return (
-    <div className="flex h-full items-center gap-3 rounded-xl border border-line bg-canvas/95 px-3 shadow-float backdrop-blur" data-tauri-drag-region>
-      <div className="flex w-[84px] shrink-0 items-center gap-2" data-tauri-drag-region>
+    <div role="region" aria-label="Recording controls" className={cn("flex h-full items-center border backdrop-blur", isMac ? "gap-2 rounded-full border-line-2 bg-canvas px-2" : "gap-3 rounded-xl border-line bg-canvas/95 px-3 shadow-float")} data-tauri-drag-region={drag}>
+      <div className={cn("flex shrink-0 items-center gap-2", isMac ? "ml-2 w-[75px]" : "w-[84px]")} data-tauri-drag-region={drag}>
         <span className={cn("h-2.5 w-2.5 rounded-full", paused ? "bg-amber" : "rec-dot bg-ember")} />
         <span className="font-mono text-[13px] font-medium tabular-nums">{fmtDuration(rec.elapsed_ms)}</span>
       </div>
-      <div className="flex w-[70px] shrink-0 flex-col gap-1">
+      <div className={cn("flex shrink-0 flex-col gap-1", isMac ? "w-[44px]" : "w-[70px]")}>
         <Meter db={levels.mic_db} />
         <Meter db={levels.sys_db} />
       </div>
-      <div className="min-w-0 flex-1 text-[12px] leading-4 text-ink-2" data-tauri-drag-region>
+      <div className="min-w-0 flex-1 text-[12px] leading-4 text-ink-2" data-tauri-drag-region={drag}>
         {captions.length === 0 ? (
           <span className="text-ink-3">{paused ? "Paused" : "Listening..."}</span>
         ) : (
@@ -75,7 +77,7 @@ export function RecordBar() {
         </IconBtn>
         <button
           onClick={() => void cmd.stopRecording()}
-          className="focus-ring ml-1 inline-flex h-8 items-center gap-1.5 rounded-md bg-ember px-3 text-[12px] font-semibold text-on-ember hover:bg-ember-2"
+          className={cn("focus-ring ml-1 inline-flex h-8 items-center gap-1.5 bg-ember px-3 text-[12px] font-semibold text-on-ember hover:bg-ember-2", isMac ? "rounded-full" : "rounded-md")}
         >
           <Square size={11} fill="currentColor" /> Stop
         </button>

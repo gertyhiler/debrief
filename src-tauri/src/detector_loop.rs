@@ -71,6 +71,11 @@ fn run(app: AppHandle) {
             activity.reset();
         }
 
+        #[cfg(target_os = "macos")]
+        if det.is_some() && windows::picker_is_focused(&app) {
+            continue;
+        }
+
         if let Some(d) = debouncer.observe(now, det.as_ref()) {
             log::info!("meeting detected: {} ({})", d.label, d.title);
             let _ = app.emit(
@@ -83,7 +88,7 @@ fn run(app: AppHandle) {
                     event: crate::calendar::current_event(&app.state::<AppState>()).map(|e| e.title),
                 },
             );
-            windows::show_popup_near(&app, d.hwnd);
+            windows::show_popup_near(&app, d.hwnd, false);
         }
     }
 }
