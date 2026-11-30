@@ -27,7 +27,9 @@ pub struct Settings {
     pub llm_model: Option<String>,
     pub hotkey: String,
     pub detection_enabled: bool,
-    pub audio_activity_enabled: bool,
+    // The old audio_activity_enabled key could be true without an explicit choice.
+    // Use a new opt-in so existing settings also start with passive detection.
+    pub background_audio_detection: bool,
     pub never_apps: Vec<String>,
     pub popup_timeout_secs: u64,
     pub close_to_tray: bool,
@@ -78,7 +80,7 @@ impl Default for Settings {
             llm_model: None,
             hotkey: "CmdOrCtrl+Shift+R".into(),
             detection_enabled: true,
-            audio_activity_enabled: true,
+            background_audio_detection: false,
             never_apps: Vec::new(),
             popup_timeout_secs: 30,
             close_to_tray: true,
@@ -133,5 +135,27 @@ impl Settings {
             self.quality_asr_model.clone().unwrap_or_else(|| t.asr_quality.clone()),
             self.llm_model.clone().unwrap_or_else(|| t.llm.clone()),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn background_audio_detection_requires_the_new_opt_in() {
+        let store = Store::open_in_memory().unwrap();
+        assert!(!Settings::load(&store).background_audio_detection);
+
+        store
+            .set_setting(SETTINGS_KEY, &serde_json::json!({"audio_activity_enabled": true, "detection_enabled": true}))
+            .unwrap();
+        let mut settings = Settings::load(&store);
+        assert!(!settings.background_audio_detection);
+        assert!(settings.detection_enabled);
+
+        settings.background_audio_detection = true;
+        settings.save(&store).unwrap();
+        assert!(Settings::load(&store).background_audio_detection);
     }
 }

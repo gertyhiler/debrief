@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { cmd } from "@/lib/ipc";
 import App from "./App";
 
 vi.hoisted(() => {
@@ -42,4 +43,18 @@ it("keeps the recording list mounted while switching meetings and returns from S
   expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument();
   fireEvent.click(dock.getByRole("link", { name: "Library" }));
   expect(await screen.findByRole("heading", { name: /Priya 1:1/ })).toBeInTheDocument();
+});
+
+it("opens the audio devices from Settings only after Test audio is clicked", async () => {
+  const probe = vi.spyOn(cmd, "sampleLevels").mockResolvedValue([-25, -21]);
+  window.location.hash = "/settings";
+  render(<App />);
+
+  const testAudio = await screen.findByRole("button", { name: "Test audio" });
+  expect(probe).not.toHaveBeenCalled();
+
+  fireEvent.click(testAudio);
+  await waitFor(() => expect(probe).toHaveBeenCalledExactlyOnceWith(null, null, 2000));
+  expect(await screen.findByRole("button", { name: "Test audio" })).toBeEnabled();
+  probe.mockRestore();
 });

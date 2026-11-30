@@ -12,7 +12,7 @@
 
 **What happens if my headset disconnects or the app crashes mid-call?** Debrief switches to the current audio device and keeps recording. If the app dies, the recording is on disk already and is finished automatically the next time Debrief starts.
 
-**Why didn't it detect my meeting app?** Add a pattern under Settings > Detection, or open an issue with the window title. The audio-activity fallback catches most calls anyway.
+**Why didn't it detect my meeting app?** Add a pattern under Settings > Detection, or open an issue with the window title. You can opt into audio-activity detection under Settings > Detection. It periodically checks microphone and system audio levels while Debrief is idle.
 
 **Can I use it for in-person meetings?** Yes: start a recording manually and pick "Everything playing" (or any window; only the mic matters). Speaker identification works from the mic alone. You can also record on your phone and import the file later.
 

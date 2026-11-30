@@ -28,7 +28,7 @@ Debrief is a desktop app for Windows and macOS. It notices when you're in a call
 ## Features
 
 **Recording**
-- **Call detection** for Zoom, Teams, Google Meet, Webex, Discord, Slack huddles, FaceTime, GoToMeeting, Whereby, Jitsi, Around, Skype, RingCentral and WhatsApp/Telegram/Signal calls, native or in a browser tab, plus an audio-activity fallback for anything else. It only ever shows a small **Record?** popup.
+- **Call detection** for Zoom, Teams, Google Meet, Webex, Discord, Slack huddles, FaceTime, GoToMeeting, Whereby, Jitsi, Around, Skype, RingCentral and WhatsApp/Telegram/Signal calls, native or in a browser tab, plus an opt-in audio-activity fallback for other apps. It only ever shows a small **Record?** popup.
 - **Records only the meeting.** Pick the meeting window or a display, and Debrief can capture only that app's audio plus your mic, so music and notifications stay out (Windows, and macOS 14.2+ as an option; for a call in Safari on a Mac use "Everything playing").
 - **Optional screen recording**, encoded on the graphics hardware: NVIDIA NVENC, AMD AMF or Intel Quick Sync on Windows, Apple VideoToolbox on a Mac.
 - **Hard to lose a recording.** Audio is written to disk as it's captured. If a headset disconnects, Debrief switches devices and keeps going; if the app crashes, the recording is finished the next time it starts.

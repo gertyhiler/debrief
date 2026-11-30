@@ -48,7 +48,10 @@ fn run(app: AppHandle) {
         let mut det = patterns.match_windows(&windows_now).filter(|d| !settings.never_apps.contains(&d.app));
 
         // Audio-activity fallback: only when no app matched, probed sparsely.
-        if det.is_none() && settings.audio_activity_enabled && now.duration_since(last_probe) >= AUDIO_PROBE_EVERY {
+        if det.is_none()
+            && settings.background_audio_detection
+            && now.duration_since(last_probe) >= AUDIO_PROBE_EVERY
+        {
             last_probe = now;
             let (mic, sys) = hark_capture::probe::sample_levels(
                 settings.mic_device.as_deref(),
@@ -64,7 +67,7 @@ fn run(app: AppHandle) {
                     hwnd: 0,
                 });
             }
-        } else if det.is_some() {
+        } else if det.is_some() || !settings.background_audio_detection {
             activity.reset();
         }
 

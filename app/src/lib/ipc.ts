@@ -128,7 +128,7 @@ export interface Settings {
   llm_model: string | null;
   hotkey: string;
   detection_enabled: boolean;
-  audio_activity_enabled: boolean;
+  background_audio_detection: boolean;
   never_apps: string[];
   popup_timeout_secs: number;
   close_to_tray: boolean;
@@ -369,8 +369,8 @@ export const cmd = {
   changeDataDir: (newDir: string) => invoke<string>("change_data_dir", { newDir }),
 
   listAudioDevices: () => invoke<{ inputs: AudioDevice[]; outputs: AudioDevice[] }>("list_audio_devices"),
-  sampleLevels: (mic: string | null, loopback: string | null) =>
-    invoke<[number, number]>("sample_levels", { mic, loopback }),
+  sampleLevels: (mic: string | null, loopback: string | null, durationMs?: number) =>
+    invoke<[number, number]>("sample_levels", { mic, loopback, durationMs }),
 };
 
 export interface Caption {

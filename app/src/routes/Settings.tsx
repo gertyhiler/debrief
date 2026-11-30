@@ -15,7 +15,9 @@ const TIER_LABEL: Record<Tier, string> = { cpu_low: "CPU, light models", cpu_hig
 export function SettingsPage() {
   const [s, setS] = useState<Settings | null>(null);
   const [devices, setDevices] = useState<{ inputs: AudioDevice[]; outputs: AudioDevice[] }>({ inputs: [], outputs: [] });
-  const [levels, setLevels] = useState<[number, number]>([-100, -100]);
+  const [levels, setLevels] = useState<[number, number] | null>(null);
+  const [testingAudio, setTestingAudio] = useState(false);
+  const [audioTestError, setAudioTestError] = useState<string | null>(null);
   const [hw, setHw] = useState<{ hardware: Hardware; tier: Tier; effective_tier: Tier } | null>(null);
   const [models, setModels] = useState<ModelRow[]>([]);
   const [calendarDraft, setCalendarDraft] = useState("");
@@ -53,33 +55,23 @@ export function SettingsPage() {
     });
   }, []);
 
-  const settingsLoaded = s !== null;
-  const micDevice = s?.mic_device ?? null;
-  const loopbackDevice = s?.loopback_device ?? null;
-
-  // Live meters while on this page (paused when recording; the recorder owns the devices then).
-  useEffect(() => {
-    if (!settingsLoaded) return;
-    let stop = false;
-    const loop = async () => {
-      while (!stop) {
-        try {
-          const st = await cmd.recordingStatus();
-          if (!stop && st.state === "idle") {
-            const sampledLevels = await cmd.sampleLevels(micDevice, loopbackDevice);
-            if (!stop) setLevels(sampledLevels);
-          }
-        } catch {
-          /* ignore */
-        }
-        await new Promise((r) => setTimeout(r, 600));
+  const testAudio = async () => {
+    if (!s || testingAudio) return;
+    setTestingAudio(true);
+    setAudioTestError(null);
+    setLevels(null);
+    try {
+      if ((await cmd.recordingStatus()).state !== "idle") {
+        setAudioTestError("Stop the recording before testing audio.");
+        return;
       }
-    };
-    void loop();
-    return () => {
-      stop = true;
-    };
-  }, [settingsLoaded, micDevice, loopbackDevice]);
+      setLevels(await cmd.sampleLevels(s.mic_device, s.loopback_device, 2000));
+    } catch (error) {
+      setAudioTestError(String(error));
+    } finally {
+      setTestingAudio(false);
+    }
+  };
 
   const update = async (patch: Partial<Settings>) => {
     if (!s) return;
@@ -128,24 +120,31 @@ export function SettingsPage() {
           <div className="grid grid-cols-2 gap-4 py-4">
             <label className="block">
               <span className="mb-1 block text-[12px] font-medium text-ink-2">Microphone</span>
-              <Select value={s.mic_device ?? ""} onChange={(e) => void update({ mic_device: e.target.value || null })}>
+              <Select disabled={testingAudio} value={s.mic_device ?? ""} onChange={(e) => { setLevels(null); void update({ mic_device: e.target.value || null }); }}>
                 <option value="">System default</option>
                 {devices.inputs.map((d) => (
                   <option key={d.id} value={d.id}>{d.name}</option>
                 ))}
               </Select>
-              <Meter db={levels[0]} className="mt-2" />
+              {levels && <Meter db={levels[0]} className="mt-2" />}
             </label>
             <label className="block">
               <span className="mb-1 block text-[12px] font-medium text-ink-2">System audio (what you hear)</span>
-              <Select value={s.loopback_device ?? ""} onChange={(e) => void update({ loopback_device: e.target.value || null })}>
+              <Select disabled={testingAudio} value={s.loopback_device ?? ""} onChange={(e) => { setLevels(null); void update({ loopback_device: e.target.value || null }); }}>
                 <option value="">System default output</option>
                 {devices.outputs.map((d) => (
                   <option key={d.id} value={d.id}>{d.name}</option>
                 ))}
               </Select>
-              <Meter db={levels[1]} className="mt-2" />
+              {levels && <Meter db={levels[1]} className="mt-2" />}
             </label>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 py-3">
+            <Button variant="outline" size="sm" disabled={testingAudio} onClick={() => void testAudio()}>
+              {testingAudio ? "Testing audio…" : "Test audio"}
+            </Button>
+            {testingAudio && <span role="status" className="text-[12px] text-ink-3">Speak and play a sound.</span>}
+            {audioTestError && <span role="alert" className="text-[12px] text-ember">{audioTestError}</span>}
           </div>
           <Toggle label="Capture system audio" description="Records the other participants. Turn off to record only your microphone." checked={s.capture_system} onChange={(v) => void update({ capture_system: v })} />
           <Toggle label="Record screen video by default" description="You can still toggle this on the Record popup each time." checked={s.video_enabled} onChange={(v) => void update({ video_enabled: v })} />
@@ -167,7 +166,7 @@ export function SettingsPage() {
         <SectionTitle>Detection</SectionTitle>
         <Card className="divide-y divide-line px-5">
           <Toggle label="Offer to record when a call is detected" description="Debrief only shows a popup. It never records without you clicking Record." checked={s.detection_enabled} onChange={(v) => void update({ detection_enabled: v })} />
-          <Toggle label="Also detect by audio activity" description="Catches apps we don't know about when both mic and speakers are active." checked={s.audio_activity_enabled} onChange={(v) => void update({ audio_activity_enabled: v })} />
+          <Toggle label="Also detect by audio activity" description="Periodically checks your microphone and system audio while Debrief is idle. macOS may show its recording indicators." checked={s.background_audio_detection} onChange={(v) => void update({ background_audio_detection: v })} />
           <div className="py-4">
             <span className="mb-1 block text-[12px] font-medium text-ink-2">Global hotkey (start / stop)</span>
             <form
