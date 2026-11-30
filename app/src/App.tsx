@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { createHashRouter, Navigate, RouterProvider } from "react-router-dom";
+import { createHashRouter, Navigate, RouterProvider, useParams } from "react-router-dom";
 import { Shell } from "@/components/Shell";
 import { Spinner } from "@/components/ui";
 import { cmd } from "@/lib/ipc";
 import { installTheme } from "@/lib/theme";
 import { AskPage } from "@/routes/Ask";
-import { Library } from "@/routes/Library";
+import { Library, LibraryIndex } from "@/routes/Library";
 import { MeetingPage } from "@/routes/Meeting";
 import { Onboarding } from "@/routes/Onboarding";
 import { SettingsPage } from "@/routes/Settings";
@@ -38,8 +38,13 @@ function MainApp() {
           path: "/",
           element: onboarded ? <Shell /> : <Navigate to="/onboarding" replace />,
           children: [
-            { index: true, element: <Library /> },
-            { path: "meeting/:id", element: <MeetingPage /> },
+            {
+              element: <Library />,
+              children: [
+                { index: true, element: <LibraryIndex /> },
+                { path: "meeting/:id", element: <MeetingRoute /> },
+              ],
+            },
             { path: "ask", element: <AskPage /> },
             { path: "settings", element: <SettingsPage /> },
           ],
@@ -49,4 +54,9 @@ function MainApp() {
   );
   if (onboarded === null) return <div className="grid h-full place-items-center"><Spinner /></div>;
   return <RouterProvider router={router} />;
+}
+
+function MeetingRoute() {
+  const { id } = useParams();
+  return <MeetingPage key={id} />;
 }

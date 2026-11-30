@@ -540,7 +540,7 @@ function AppearancePicker() {
     <div className="flex items-center justify-between gap-4">
       <div>
         <div className="text-[13px] font-semibold">Theme</div>
-        <div className="text-[12px] text-ink-3">Applies to every Debrief window. The moon or sun beside the logo switches it too.</div>
+        <div className="text-[12px] text-ink-3">Applies to all Debrief windows.</div>
       </div>
       <div role="radiogroup" aria-label="Theme" className="flex rounded-lg border border-line bg-canvas-2 p-0.5">
         {(["light", "dark"] as const).map((t) => (

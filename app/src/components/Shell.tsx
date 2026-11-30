@@ -1,18 +1,25 @@
-import { Circle, Library, MessageCircle, Moon, Settings as SettingsIcon, Square, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
-import { useTheme } from "@/lib/theme";
-import { NavLink, Outlet } from "react-router-dom";
+import { BookOpen, MessageCircle, Settings as SettingsIcon } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { cn } from "@/lib/cn";
-import { fmtDuration } from "@/lib/format";
 import { cmd, subscribe, type RecordingState } from "@/lib/ipc";
-import { Button, Kbd } from "./ui";
+import { RecordingControls } from "./RecordingControls";
 import { Toasts } from "./Toasts";
 import { UpdateBanner } from "./UpdateBanner";
 
+export type ShellContext = { recording: RecordingState; hotkey: string };
+
 export function Shell() {
-  const [rec, setRec] = useState<RecordingState>({ state: "idle", meeting_id: null, elapsed_ms: 0 });
+  const { pathname, search } = useLocation();
+  const inLibrary = pathname === "/" || pathname.startsWith("/meeting/");
+  const lastLibrary = useRef("/");
+  const [recording, setRecording] = useState<RecordingState>({ state: "idle", meeting_id: null, elapsed_ms: 0 });
   const [hotkey, setHotkey] = useState("Ctrl+Shift+R");
   const [downloads, setDownloads] = useState<Record<string, { done: number; total: number }>>({});
+
+  useEffect(() => {
+    if (inLibrary) lastLibrary.current = pathname + search;
+  }, [inLibrary, pathname, search]);
 
   useEffect(() => subscribe("model_progress", (p) => {
     setDownloads((d) => {
@@ -24,124 +31,62 @@ export function Shell() {
   }), []);
 
   useEffect(() => {
-    void cmd.recordingStatus().then(setRec);
+    void cmd.recordingStatus().then(setRecording);
     void cmd.getSettings().then((s) => setHotkey(s.hotkey.replace("CmdOrCtrl", navigator.platform.includes("Mac") ? "Cmd" : "Ctrl")));
-    const un = subscribe("recording_state", setRec);
-    const t = setInterval(() => {
-      if (rec.state !== "idle") void cmd.recordingStatus().then(setRec);
-    }, 1000);
-    return () => {
-      un();
-      clearInterval(t);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rec.state]);
+    return subscribe("recording_state", setRecording);
+  }, []);
 
-  const recording = rec.state !== "idle";
+  const isRecording = recording.state !== "idle";
+  useEffect(() => {
+    if (!isRecording) return;
+    const timer = setInterval(() => void cmd.recordingStatus().then(setRecording), 1000);
+    return () => clearInterval(timer);
+  }, [isRecording]);
+
+  const downloadRows = Object.values(downloads);
+  const total = downloadRows.reduce((sum, p) => sum + p.total, 0);
+  const downloaded = downloadRows.reduce((sum, p) => sum + p.done, 0);
+  const downloadStatus = downloadRows.length > 0
+    ? `Downloading ${downloadRows.length === 1 ? "model" : "models"} · ${total ? Math.round(downloaded / total * 100) : 0}%`
+    : undefined;
 
   return (
-    <div className="grain flex h-full">
-      <aside className="relative z-10 flex w-[232px] shrink-0 flex-col border-r border-line bg-canvas-2/60 backdrop-blur">
-        <div className="flex items-center gap-2 px-5 pt-5 pb-4">
-          <span className="grid h-7 w-7 place-items-center rounded-md bg-ink text-canvas">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" strokeWidth="2.5" strokeLinecap="round" aria-hidden>
-              <path d="M10 7.6a5.4 4.4 0 0 1 0 8.8" className="stroke-ember" strokeLinecap="butt" />
-              <path d="M8.6 6v12" stroke="currentColor" />
-            </svg>
-          </span>
-          <span className="font-serif text-[22px] leading-none tracking-tight">Debrief</span>
-          <ThemeToggle />
-        </div>
-
-        <nav className="flex flex-col gap-0.5 px-3">
-          <NavItem to="/" icon={<Library size={16} />} label="Library" />
-          <NavItem to="/ask" icon={<MessageCircle size={16} />} label="Ask Debrief" />
-          <NavItem to="/settings" icon={<SettingsIcon size={16} />} label="Settings" />
-        </nav>
-
-        <div className="mt-auto p-3">
-          <div className={cn("rounded-lg border p-3 transition-colors", recording ? "border-ember/30 bg-ember-soft" : "border-line bg-canvas")}>
-            {recording ? (
-              <>
-                <div className="flex items-center gap-2 text-[12px] font-semibold text-ember">
-                  <span className="rec-dot h-2 w-2 rounded-full bg-ember" />
-                  {rec.state === "paused" ? "Paused" : "Recording"}
-                  <span className="ml-auto font-mono tabular-nums">{fmtDuration(rec.elapsed_ms)}</span>
-                </div>
-                <Button variant="ember" size="sm" className="mt-2 w-full" onClick={() => void cmd.stopRecording()}>
-                  <Square size={12} fill="currentColor" /> Stop
-                </Button>
-              </>
-            ) : (
-              <>
-                <div className="text-[12px] text-ink-2">Ready when you are.</div>
-                <Button variant="primary" size="sm" className="mt-2 w-full" onClick={() => void cmd.openRecordPicker()}>
-                  <Circle size={12} className="text-ember" fill="currentColor" /> Record now
-                </Button>
-                <div className="mt-2 text-center text-[11px] text-ink-3">
-                  or press <Kbd>{hotkey}</Kbd>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      </aside>
-
-      <main className="relative z-10 min-w-0 flex-1 overflow-y-auto">
-        <Outlet />
+    <div className="flex h-full flex-col bg-canvas">
+      {!inLibrary && (
+        <header className="flex shrink-0 items-center justify-end border-b border-line px-5 py-2">
+          <RecordingControls recording={recording} hotkey={hotkey} />
+        </header>
+      )}
+      <main className={cn("min-h-0 flex-1", inLibrary ? "overflow-hidden" : "overflow-y-auto")}>
+        <Outlet context={{ recording, hotkey } satisfies ShellContext} />
       </main>
+      <div className="relative z-20 flex shrink-0 justify-center border-t border-line bg-canvas px-3 py-2">
+        <nav aria-label="Main navigation" className="flex items-center gap-1 rounded-xl border border-line bg-canvas-2 p-1 shadow-card">
+          <DockLink to={inLibrary ? pathname + search : lastLibrary.current} active={inLibrary} icon={<BookOpen size={15} />}>Library</DockLink>
+          <DockLink to="/ask" active={pathname === "/ask"} icon={<MessageCircle size={15} />}>Ask</DockLink>
+          <DockLink to="/settings" active={pathname === "/settings"} icon={<SettingsIcon size={15} />} status={downloadStatus}>Settings</DockLink>
+        </nav>
+      </div>
       <Toasts />
       <UpdateBanner />
-      {Object.keys(downloads).length > 0 && <DownloadPill downloads={downloads} />}
     </div>
   );
 }
 
-function NavItem({ to, icon, label }: { to: string; icon: React.ReactNode; label: string }) {
+function DockLink({ to, active, icon, status, children }: { to: string; active: boolean; icon: ReactNode; status?: string; children: ReactNode }) {
   return (
     <NavLink
       to={to}
-      end={to === "/"}
-      className={({ isActive }) =>
-        cn(
-          "focus-ring flex h-9 items-center gap-2.5 rounded-md px-3 text-sm font-medium transition-colors",
-          isActive ? "bg-canvas text-ink shadow-card" : "text-ink-2 hover:bg-canvas-3 hover:text-ink",
-        )
-      }
+      title={status}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "focus-ring flex h-9 items-center gap-2 rounded-lg px-3 text-[13px] font-semibold transition-colors",
+        active ? "bg-ink text-canvas" : "text-ink-2 hover:bg-canvas-3 hover:text-ink",
+      )}
     >
       {icon}
-      {label}
+      {children}
+      {status && <span className="h-1.5 w-1.5 rounded-full bg-ember" role="img" aria-label={status} />}
     </NavLink>
-  );
-}
-
-function DownloadPill({ downloads }: { downloads: Record<string, { done: number; total: number }> }) {
-  const ids = Object.keys(downloads);
-  const done = ids.reduce((n, id) => n + downloads[id].done, 0);
-  const total = ids.reduce((n, id) => n + downloads[id].total, 0);
-  const pct = total ? Math.round((done / total) * 100) : 0;
-  return (
-    <NavLink to="/settings" className="fixed bottom-4 left-4 z-40 flex w-[200px] flex-col gap-1 rounded-lg border border-line bg-canvas px-3 py-2 text-[12px] shadow-float hover:bg-canvas-2" title={ids.join(", ")}>
-      <span className="flex items-center justify-between text-ink-2">
-        <span>Downloading {ids.length === 1 ? "model" : `${ids.length} models`}</span>
-        <span className="font-mono text-ink-3">{pct}%</span>
-      </span>
-      <span className="h-1 w-full overflow-hidden rounded-full bg-line"><span className="block h-full bg-ink transition-[width]" style={{ width: `${pct}%` }} /></span>
-    </NavLink>
-  );
-}
-
-function ThemeToggle() {
-  const [theme, setTheme] = useTheme();
-  const next = theme === "dark" ? "light" : "dark";
-  return (
-    <button
-      onClick={() => setTheme(next)}
-      className="focus-ring ml-auto grid h-7 w-7 place-items-center rounded-md text-ink-3 transition-colors hover:bg-canvas-3 hover:text-ink"
-      title={`Switch to ${next} mode`}
-      aria-label={`Switch to ${next} mode`}
-    >
-      {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
-    </button>
   );
 }

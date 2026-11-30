@@ -18,7 +18,7 @@ export function Toasts() {
   if (items.length === 0) return null;
   const icons = { info: <Info size={15} />, warning: <AlertTriangle size={15} />, error: <XCircle size={15} /> };
   return (
-    <div className="pointer-events-none fixed right-4 bottom-4 z-50 flex w-[360px] flex-col gap-2">
+    <div className="pointer-events-none fixed right-4 bottom-20 z-50 flex w-[360px] flex-col gap-2">
       {items.map((t) => (
         <div
           key={t.id}

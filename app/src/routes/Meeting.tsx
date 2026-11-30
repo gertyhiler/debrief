@@ -1,7 +1,7 @@
 import { save } from "@tauri-apps/plugin-dialog";
-import { AlertTriangle, ArrowLeft, Check, Copy, Download, FolderOpen, Mail, Pencil, RefreshCw, Share2, Sparkles, Tag as TagIcon, Trash2, Users, X } from "lucide-react";
+import { AlertTriangle, Check, Copy, Download, FolderOpen, Mail, Pencil, RefreshCw, Share2, Sparkles, Tag as TagIcon, Trash2, Users, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { ChatPanel } from "@/components/ChatPanel";
 import { LiveNotes, LiveTranscript, useLiveFeed } from "@/components/LiveView";
 import { Markdown } from "@/components/Markdown";
@@ -14,6 +14,8 @@ import { safeFileName, transcriptMd, transcriptSrt, transcriptTxt } from "@/lib/
 import { appLabel, fmtDate, fmtDuration, fmtTime } from "@/lib/format";
 import { cmd, subscribe, type Folder, type MeetingDetail, type ModelRow, type Summary, type Tag, type Template } from "@/lib/ipc";
 import { talkTime } from "@/lib/talktime";
+
+import type { LibraryContext } from "./Library";
 
 const TALK_COLORS = ["bg-ink", "bg-moss", "bg-amber", "bg-ember", "bg-ink-3", "bg-line-2"];
 
@@ -29,6 +31,7 @@ export function MeetingPage() {
   const { id = "" } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const reloadLibrary = useOutletContext<LibraryContext | null>()?.reloadLibrary;
   const [detail, setDetail] = useState<MeetingDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [currentMs, setCurrentMs] = useState(0);
@@ -149,6 +152,7 @@ export function MeetingPage() {
     if (next && next !== m.title) {
       const updated = await cmd.renameMeeting(m.id, next);
       setDetail({ ...detail, meeting: updated });
+      reloadLibrary?.();
     }
     setEditing(false);
   };
@@ -156,6 +160,7 @@ export function MeetingPage() {
   const remove = async () => {
     if (!confirm(`Delete "${m.title}"? This removes the recording and transcript from disk.`)) return;
     await cmd.deleteMeeting(m.id);
+    reloadLibrary?.();
     navigate("/");
   };
 
@@ -192,13 +197,9 @@ export function MeetingPage() {
   const hasText = detail.segments.length > 0;
 
   return (
-    <div className="mx-auto max-w-5xl px-8 py-6">
+    <div className="@container/meeting mx-auto max-w-5xl px-6 py-6">
       {share && <ShareDialog meetingId={m.id} title={m.title} durationMs={m.duration_ms} hasVideo={!!detail.media.video} currentMs={currentMs} onClose={() => setShare(false)} />}
-      <Link to="/" className="focus-ring inline-flex items-center gap-1.5 rounded text-[13px] text-ink-3 hover:text-ink">
-        <ArrowLeft size={14} /> Library
-      </Link>
-
-      <header className="mt-3 mb-6 flex items-start justify-between gap-6">
+      <header className="mb-6 flex flex-col gap-3 @min-[760px]/meeting:flex-row @min-[760px]/meeting:items-start @min-[760px]/meeting:justify-between @min-[760px]/meeting:gap-6">
         <div className="min-w-0 flex-1">
           {editing ? (
             <form
@@ -215,8 +216,8 @@ export function MeetingPage() {
             </form>
           ) : (
             <h1 className="group flex items-center gap-2 font-serif text-[32px] leading-tight tracking-tight">
-              <span className="truncate">{m.title}</span>
-              <button className="focus-ring rounded text-ink-3 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 hover:text-ink" onClick={() => setEditing(true)} title="Rename" aria-label="Rename meeting">
+              <span className="min-w-0 wrap-anywhere">{m.title}</span>
+              <button className="focus-ring shrink-0 rounded text-ink-3 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 hover:text-ink" onClick={() => setEditing(true)} title="Rename" aria-label="Rename meeting">
                 <Pencil size={16} />
               </button>
             </h1>
@@ -230,7 +231,7 @@ export function MeetingPage() {
               <FolderOpen size={13} />
               <select
                 value={m.folder_id ?? ""}
-                onChange={(e) => void cmd.moveMeeting(m.id, e.target.value || null).then(load)}
+                onChange={(e) => void cmd.moveMeeting(m.id, e.target.value || null).then(() => { load(); reloadLibrary?.(); })}
                 className="focus-ring rounded border border-transparent bg-transparent text-[12px] hover:border-line-2"
               >
                 <option value="">Unfiled</option>
@@ -242,7 +243,7 @@ export function MeetingPage() {
             {tags.map((t) => (
               <span key={t.id} className="inline-flex items-center gap-1 rounded-full bg-canvas-3 px-2 py-0.5 text-[12px] text-ink-2">
                 {t.name}
-                <button onClick={() => void cmd.untagMeeting(m.id, t.id).then(() => cmd.meetingTags(m.id)).then(setTags)} aria-label={`Remove tag ${t.name}`} className="focus-ring rounded text-ink-3 hover:text-ember"><X size={11} /></button>
+                <button onClick={() => void cmd.untagMeeting(m.id, t.id).then(() => cmd.meetingTags(m.id)).then((updated) => { setTags(updated); reloadLibrary?.(); })} aria-label={`Remove tag ${t.name}`} className="focus-ring rounded text-ink-3 hover:text-ember"><X size={11} /></button>
               </span>
             ))}
             <form
@@ -251,7 +252,7 @@ export function MeetingPage() {
                 e.preventDefault();
                 const name = tagDraft.trim();
                 if (!name) return;
-                void cmd.tagMeeting(m.id, name).then(() => cmd.meetingTags(m.id)).then((t) => { setTags(t); setTagDraft(""); });
+                void cmd.tagMeeting(m.id, name).then(() => cmd.meetingTags(m.id)).then((t) => { setTags(t); setTagDraft(""); reloadLibrary?.(); });
               }}
             >
               <TagIcon size={12} className="text-ink-3" />
@@ -284,7 +285,7 @@ export function MeetingPage() {
             </div>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 flex-wrap items-center gap-1">
           {flash && <span className="mr-1 text-[12px] text-moss">{flash}</span>}
           <Button variant="outline" size="sm" onClick={() => setShare(true)} disabled={m.status === "recording"}>
             <Share2 size={14} /> Share
@@ -344,8 +345,8 @@ export function MeetingPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-8">
-        <div className="sticky top-6 self-start">
+      <div className="grid gap-6 @min-[700px]/meeting:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] @min-[700px]/meeting:gap-8">
+        <div className="min-w-0 self-start @min-[700px]/meeting:sticky @min-[700px]/meeting:top-6">
           {recording ? (
             <div className="rounded-lg border border-line bg-canvas-2 p-5">
               <div className="inline-flex items-center gap-2 text-[13px] font-medium text-ember"><span className="h-2 w-2 animate-pulse rounded-full bg-ember" /> Recording in progress</div>
@@ -384,7 +385,7 @@ export function MeetingPage() {
           )}
         </div>
 
-        <div className="flex min-h-[60vh] flex-col">
+        <div className="flex min-h-[60vh] min-w-0 flex-col">
           <div className="mb-3 flex items-center justify-between">
             <div className="inline-flex rounded-md bg-canvas-3 p-0.5 text-[12px] font-medium">
               {(["transcript", "summary", "chat"] as const).map((t) => (
