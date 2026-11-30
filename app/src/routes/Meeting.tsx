@@ -435,6 +435,7 @@ export function MeetingPage() {
               <Transcript
                 segments={detail.segments}
                 currentMs={currentMs}
+                autoScroll={currentMs > 0}
                 onSeek={(ms) => player.current?.seek(ms)}
                 useClean={useClean}
                 speakers={speakers}
