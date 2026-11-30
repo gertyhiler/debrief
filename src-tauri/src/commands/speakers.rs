@@ -68,7 +68,7 @@ pub fn rename_speaker(app: AppHandle, id: String, label: String, name: String) -
         }
         std::thread::sleep(std::time::Duration::from_secs(4));
         let state = app2.state::<AppState>();
-        if state.rename_seq.lock().get(&id).copied() != Some(seq) {
+        if state.settings.read().uses_codex() || state.rename_seq.lock().get(&id).copied() != Some(seq) {
             return; // a later rename owns the refresh
         }
         if let Ok(Some(existing)) = state.store.get_summary(&id) {

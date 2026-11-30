@@ -2,6 +2,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { openPath } from "@tauri-apps/plugin-opener";
 import { Download, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { SummaryProviderPick, WhisperFile } from "@/components/ProcessingChoices";
 import { TemplatesEditor } from "@/components/TemplatesEditor";
 import { Button, Card, Input, Meter, SectionTitle, Select, Spinner, Toggle } from "@/components/ui";
 import { appLabel, fmtBytes } from "@/lib/format";
@@ -81,7 +82,7 @@ export function SettingsPage() {
       await cmd.setSettings(next);
       setSaved("Saved");
       setTimeout(() => setSaved(null), 1200);
-      if (patch.tier_override !== undefined || patch.live_asr_model !== undefined || patch.quality_asr_model !== undefined || patch.llm_model !== undefined) {
+      if (patch.tier_override !== undefined || patch.live_asr_model !== undefined || patch.quality_asr_model !== undefined || patch.llm_model !== undefined || patch.live_whisper_file !== undefined || patch.final_whisper_file !== undefined || patch.summary_provider !== undefined) {
         reloadModels();
         void cmd.probeHardware().then(setHw);
       }
@@ -101,7 +102,7 @@ export function SettingsPage() {
         <div>
           <h1 className="font-serif text-[34px] leading-none tracking-tight">Settings</h1>
           <p className="mt-1.5 text-[13px] text-ink-3">
-            {s.llm_backend === "cloud" ? "Recordings stay on this computer; transcripts go to your cloud AI provider when it writes or answers." : "Everything stays on this computer."}
+            {s.summary_provider === "codex_cli" ? "Recordings and transcription stay on this computer. Codex receives text for summaries." : s.llm_backend === "cloud" ? "Recordings stay on this computer; transcripts go to your cloud AI provider when it writes or answers." : "Choose how Debrief processes your recordings."}
           </p>
         </div>
         <span className="text-[12px] text-moss">{saved}</span>
@@ -157,7 +158,7 @@ export function SettingsPage() {
             <Select value={s.language ?? ""} onChange={(e) => void update({ language: e.target.value || null })} className="max-w-xs">
               {LANGUAGES.map((l) => <option key={l.code ?? "auto"} value={l.code ?? ""}>{l.name}</option>)}
             </Select>
-            <span className="mt-1 block text-[12px] text-ink-3">Auto-detect works well for whole meetings in one language; pick one for mixed or short calls. Cleanup, summaries and chat follow the transcript's language.</span>
+            <span className="mt-1 block text-[12px] text-ink-3">Auto-detect works well for whole meetings in one language; pick one for mixed or short calls. The summary language can be set separately for Codex.</span>
           </div>
         </Card>
       </section>
@@ -212,9 +213,17 @@ export function SettingsPage() {
               </Select>
             </label>
             <div className="grid grid-cols-1 gap-2">
-              <ModelPick label="Live captions" value={s.live_asr_model} options={asr} onChange={(v) => void update({ live_asr_model: v })} />
-              <ModelPick label="Final transcript" value={s.quality_asr_model} options={asr} onChange={(v) => void update({ quality_asr_model: v })} />
-              <ModelPick label="Summaries & chat" value={s.llm_model} options={llm} onChange={(v) => void update({ llm_model: v })} />
+              <div>
+                {!s.live_whisper_file && <ModelPick label="Live captions" value={s.live_asr_model} options={asr} onChange={(v) => void update({ live_asr_model: v })} />}
+                {s.live_whisper_file && <p className="mb-1 text-[12px] font-medium text-ink-2">Live captions</p>}
+                <WhisperFile label="Live captions" path={s.live_whisper_file} onChange={(path) => update({ live_whisper_file: path })} />
+              </div>
+              <div>
+                {!s.final_whisper_file && <ModelPick label="Final transcript" value={s.quality_asr_model} options={asr} onChange={(v) => void update({ quality_asr_model: v })} />}
+                {s.final_whisper_file && <p className="mb-1 text-[12px] font-medium text-ink-2">Final transcript</p>}
+                <WhisperFile label="Final transcript" path={s.final_whisper_file} onChange={(path) => update({ final_whisper_file: path })} />
+              </div>
+              <ModelPick label={s.summary_provider === "codex_cli" ? "Chat & other AI tools" : "Summaries & chat"} value={s.llm_model} options={llm} onChange={(v) => void update({ llm_model: v })} />
             </div>
           </div>
           <ul className="divide-y divide-line border-t border-line">
@@ -303,14 +312,15 @@ export function SettingsPage() {
             )}
           </div>
           <Toggle label="Identify speakers" description="Who spoke when, plus voice memory so you only name someone once. Uses two small local models." checked={s.diarize_enabled} onChange={(v) => void update({ diarize_enabled: v })} />
-          <Toggle label="Clean up transcripts with AI" description="Fixes garbled words, broken English and filler. The raw transcript is always kept." checked={s.cleanup_enabled} onChange={(v) => void update({ cleanup_enabled: v })} />
+          {s.summary_provider !== "codex_cli" && <Toggle label="Clean up transcripts with AI" description="Fixes garbled words, broken English and filler. The raw transcript is always kept." checked={s.cleanup_enabled} onChange={(v) => void update({ cleanup_enabled: v })} />}
           <Toggle label="Write a summary after each recording" description="Uses the default template below. You can regenerate with any template later." checked={s.summary_enabled} onChange={(v) => void update({ summary_enabled: v })} />
         </Card>
       </section>
 
       <section className="mb-10">
         <SectionTitle hint="Markdown prompts the summary is written from">Summary templates</SectionTitle>
-        <Card className="p-5">
+        <Card className="space-y-4 p-5">
+          <SummaryProviderPick settings={s} onChange={update} />
           <TemplatesEditor defaultId={s.default_template_id} onDefaultChange={(id) => void update({ default_template_id: id })} />
         </Card>
       </section>
@@ -442,7 +452,7 @@ export function SettingsPage() {
         </Card>
       </section>
 
-      <p className="text-[12px] text-ink-3">Debrief. Open source, MIT. No accounts, no telemetry; the cloud is used only if you add an AI key.</p>
+      <p className="text-[12px] text-ink-3">Debrief. Open source, MIT. Processing uses the providers you select above.</p>
     </div>
   );
 }

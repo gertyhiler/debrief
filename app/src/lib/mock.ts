@@ -71,6 +71,7 @@ const settings: Settings = {
   onboarded: true, user_name: "Alex", language: "en", mic_device: null, loopback_device: null, capture_system: true, video_enabled: true,
   video_target: { kind: "monitor", index: 0 }, video_fps: 15, video_max_height: 1080, tier_override: null, live_asr_model: null, quality_asr_model: null, llm_model: null,
   hotkey: "CmdOrCtrl+Shift+R", detection_enabled: true, background_audio_detection: false, never_apps: [], popup_timeout_secs: 30, close_to_tray: true,
+  live_whisper_file: null, final_whisper_file: null, summary_provider: "assistant", summary_language: null,
   llm_backend: "bundled", llm_endpoint: "http://localhost:11434/v1", llm_endpoint_model: "qwen3:8b", llm_api_key: null, cloud_provider: "anthropic", cloud_api_key: null, cloud_model: "", cloud_context_tokens: null, cleanup_enabled: true, diarize_enabled: true,
   summary_enabled: true, default_template_id: "general", share_port: 47123, calendar_sources: [], calendar_refresh_min: 15, webhook_url: "", webhook_enabled: false, auto_update_check: true,
 };
@@ -89,6 +90,7 @@ const table: Record<string, (args: Record<string, unknown>) => unknown> = {
   list_meetings: () => meetings,
   list_meetings_filtered: () => meetings,
   get_meeting: ({ id }) => ({ ...detail, meeting: meetings.find((m) => m.id === id) ?? meetings[0] }),
+  validate_whisper_file: ({ path }) => path,
   get_settings: () => settings,
   set_settings: ({ new: s }) => s,
   recording_status: () => ({ state: "idle", meeting_id: null, elapsed_ms: 0 }),

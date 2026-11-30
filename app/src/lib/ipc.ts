@@ -125,6 +125,8 @@ export interface Settings {
   tier_override: Tier | null;
   live_asr_model: string | null;
   quality_asr_model: string | null;
+  live_whisper_file: string | null;
+  final_whisper_file: string | null;
   llm_model: string | null;
   hotkey: string;
   detection_enabled: boolean;
@@ -142,6 +144,8 @@ export interface Settings {
   llm_api_key: string | null;
   cleanup_enabled: boolean;
   diarize_enabled: boolean;
+  summary_provider: "assistant" | "codex_cli";
+  summary_language: string | null;
   summary_enabled: boolean;
   default_template_id: string;
   share_port: number;
@@ -313,6 +317,7 @@ export const cmd = {
   openMain: () => invoke<void>("open_main"),
 
   getSettings: () => invoke<Settings>("get_settings"),
+  validateWhisperFile: (path: string) => invoke<string>("validate_whisper_file", { path }),
   setSettings: (s: Settings) => invoke<Settings>("set_settings", { new: s }),
   dataInfo: () => invoke<{ data_dir: string; recordings_bytes: number; models_bytes: number }>("data_info"),
 

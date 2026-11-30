@@ -8,6 +8,14 @@ pub const GPU_BUILD: bool = cfg!(any(feature = "cuda", feature = "metal"));
 
 pub const SETTINGS_KEY: &str = "settings";
 
+#[derive(Debug, Default, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SummaryProvider {
+    #[default]
+    Assistant,
+    CodexCli,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Settings {
@@ -24,6 +32,8 @@ pub struct Settings {
     pub tier_override: Option<Tier>,
     pub live_asr_model: Option<String>,
     pub quality_asr_model: Option<String>,
+    pub live_whisper_file: Option<std::path::PathBuf>,
+    pub final_whisper_file: Option<std::path::PathBuf>,
     pub llm_model: Option<String>,
     pub hotkey: String,
     pub detection_enabled: bool,
@@ -48,6 +58,8 @@ pub struct Settings {
     pub llm_api_key: Option<String>,
     pub cleanup_enabled: bool,
     pub diarize_enabled: bool,
+    pub summary_provider: SummaryProvider,
+    pub summary_language: Option<String>,
     pub summary_enabled: bool,
     pub default_template_id: String,
     pub share_port: u16,
@@ -77,6 +89,8 @@ impl Default for Settings {
             tier_override: None,
             live_asr_model: None,
             quality_asr_model: None,
+            live_whisper_file: None,
+            final_whisper_file: None,
             llm_model: None,
             hotkey: "CmdOrCtrl+Shift+R".into(),
             detection_enabled: true,
@@ -94,6 +108,8 @@ impl Default for Settings {
             cloud_context_tokens: None,
             cleanup_enabled: true,
             diarize_enabled: true,
+            summary_provider: SummaryProvider::Assistant,
+            summary_language: None,
             summary_enabled: true,
             default_template_id: "general".into(),
             share_port: 47123,
@@ -107,6 +123,10 @@ impl Default for Settings {
 }
 
 impl Settings {
+    pub fn uses_codex(&self) -> bool {
+        self.summary_provider == SummaryProvider::CodexCli
+    }
+
     pub fn load(store: &Store) -> Settings {
         store.get_setting::<Settings>(SETTINGS_KEY).ok().flatten().unwrap_or_default()
     }

@@ -1,7 +1,8 @@
 import { ArrowRight, Check, Download } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button, Card, Meter, Spinner } from "@/components/ui";
+import { SummaryProviderPick, WhisperFile } from "@/components/ProcessingChoices";
+import { Button, Card, Meter } from "@/components/ui";
 import { fmtBytes } from "@/lib/format";
 import { cmd, subscribe, type Hardware, type ModelRow, type Settings, type Tier } from "@/lib/ipc";
 
@@ -54,20 +55,27 @@ export function Onboarding({ onDone }: { onDone?: () => void }) {
     navigate("/", { replace: true });
   };
 
+  const updateProcessing = async (patch: Partial<Settings>) => {
+    if (!settings) return;
+    const next = await cmd.setSettings({ ...settings, ...patch });
+    setSettings(next);
+    setModels(await cmd.listModels());
+  };
+
   const needed = models.filter((m) => m.roles.length > 0);
-  const allPresent = needed.length > 0 && needed.every((m) => m.present);
+  const ready = models.length > 0;
+  const allPresent = ready && needed.every((m) => m.present);
   // Small models that make recording useful right away; the big ones can finish in the background.
   const isEssential = (m: ModelRow) => m.roles.some((r) => r === "live" || r === "speakers" || r === "search");
   const essentials = needed.filter(isEssential);
   const later = needed.filter((m) => !isEssential(m));
-  const essentialsPresent = essentials.length > 0 && essentials.every((m) => m.present);
-  const bytes = (xs: ModelRow[]) => xs.filter((m) => !m.present).reduce((n, m) => n + m.spec.size_bytes, 0);
+  const essentialsPresent = ready && essentials.every((m) => m.present);
   const startAll = (xs: ModelRow[]) => xs.filter((m) => !m.present && !m.downloading).forEach((m) => void cmd.downloadModel(m.spec.id).catch(() => {}));
   const ROLE_LABEL: Record<string, string> = { live: "live captions", quality: "final transcript", llm: "summaries & chat", speakers: "who spoke", search: "semantic search" };
 
   return (
-    <div className="grain flex h-full items-center justify-center p-8">
-      <div className="relative z-10 w-full max-w-xl">
+    <div className="grain grid h-full overflow-y-auto p-8">
+      <div className="relative z-10 m-auto w-full max-w-xl">
         <div className="mb-8 flex items-center gap-3 text-[12px] font-medium text-ink-3">
           {["Audio", "Hardware", "Models"].map((label, i) => (
             <span key={label} className="flex items-center gap-3">
@@ -80,7 +88,7 @@ export function Onboarding({ onDone }: { onDone?: () => void }) {
         {step === 0 && (
           <div className="rise">
             <h1 className="font-serif text-[40px] leading-none tracking-tight">Debrief is listening for you, not to you.</h1>
-            <p className="mt-3 text-[15px] text-ink-2">Recordings, transcripts and AI all stay on this computer. Let's check your microphone and system audio.</p>
+            <p className="mt-3 text-[15px] text-ink-2">Let’s check your microphone and system audio.</p>
             <Card className="mt-6 p-5">
               <Meter db={levels[0]} label="Mic" />
               <Meter db={levels[1]} label="System" className="mt-3" />
@@ -136,14 +144,24 @@ export function Onboarding({ onDone }: { onDone?: () => void }) {
           </div>
         )}
 
-        {step === 2 && (
+        {step === 2 && settings && (
           <div className="rise">
-            <h1 className="font-serif text-[40px] leading-none tracking-tight">Download the models.</h1>
+            <h1 className="font-serif text-[40px] leading-none tracking-tight">Set up processing.</h1>
             <p className="mt-3 text-[15px] text-ink-2">
-              One-time download from Hugging Face, verified by checksum. Start with the essentials ({fmtBytes(bytes(essentials))}) and record right away; the bigger models ({fmtBytes(bytes(later))}) finish in the background and Debrief catches up on clean-up and summaries by itself.
+              Use Whisper model files you already have, or download the required models below.
             </p>
-            <Card className="mt-6 divide-y divide-line px-5">
-              {needed.length === 0 && <div className="py-6"><Spinner /></div>}
+            <Card className="mt-4 grid gap-3 p-4">
+              <div>
+                <p className="mb-1 text-[12px] font-medium text-ink-2">Live captions</p>
+                <WhisperFile label="Live captions" path={settings.live_whisper_file} onChange={(path) => updateProcessing({ live_whisper_file: path })} />
+              </div>
+              <div>
+                <p className="mb-1 text-[12px] font-medium text-ink-2">Final transcript</p>
+                <WhisperFile label="Final transcript" path={settings.final_whisper_file} onChange={(path) => updateProcessing({ final_whisper_file: path })} />
+              </div>
+              <SummaryProviderPick settings={settings} onChange={updateProcessing} />
+            </Card>
+            {needed.length > 0 && <Card className="mt-4 divide-y divide-line px-5">
               {[...essentials, ...later].map((m) => (
                 <div key={m.spec.id} className="flex items-center gap-4 py-3">
                   <div className="min-w-0 flex-1">
@@ -166,8 +184,8 @@ export function Onboarding({ onDone }: { onDone?: () => void }) {
                   )}
                 </div>
               ))}
-            </Card>
-            <div className="mt-6 flex gap-2">
+            </Card>}
+            <div className="mt-6 flex flex-wrap gap-2">
               <Button variant="ghost" size="lg" onClick={() => setStep(1)}>Back</Button>
               {!allPresent && !needed.some((m) => m.downloading) && (
                 <Button variant="outline" size="lg" onClick={() => startAll(needed)}>

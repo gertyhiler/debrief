@@ -127,7 +127,7 @@ pub fn start(app: &AppHandle, opts: StartOptions) -> Result<Meeting, String> {
     log::info!("recorder: audio open");
     crate::live_feed::LiveFeed::begin(&state, &meeting.id);
     let notes_stop = Arc::new(AtomicBool::new(false));
-    if settings.summary_enabled {
+    if settings.summary_enabled && !settings.uses_codex() {
         crate::live_feed::spawn_notes_loop(app.clone(), meeting.id.clone(), notes_stop.clone());
     }
 
@@ -136,6 +136,7 @@ pub fn start(app: &AppHandle, opts: StartOptions) -> Result<Meeting, String> {
     // channel meanwhile and the captions catch up once the model is ready.
     let tier = settings.tier(&state.hardware);
     let (live_id, _, _) = settings.model_ids(&state.catalog, tier);
+    let live_file = settings.live_whisper_file.clone();
     let (pcm_tx, pcm_rx) = crossbeam_channel::unbounded::<Vec<f32>>();
     let live_cancel = Arc::new(AtomicBool::new(false));
     let live = {
@@ -143,8 +144,12 @@ pub fn start(app: &AppHandle, opts: StartOptions) -> Result<Meeting, String> {
         std::thread::spawn(move || -> Option<(LiveTranscriber, std::thread::JoinHandle<()>)> {
             let state = app.state::<AppState>();
             let started = std::time::Instant::now();
-            let Some(engine) = state.whisper_live(&live_id) else {
-                notice(&app, "info", "Live captions off: transcription model not downloaded yet.".into());
+            let engine = match live_file.as_deref() {
+                Some(path) => state.whisper_file(path),
+                None => state.whisper_live(&live_id),
+            };
+            let Some(engine) = engine else {
+                notice(&app, "info", "Live captions unavailable. Check the Whisper model in Settings.".into());
                 return None; // drops pcm_rx, so the forwarder's sends fail fast
             };
             log::info!("recorder: live model {} ready in {:.1}s", engine.model_id(), started.elapsed().as_secs_f32());

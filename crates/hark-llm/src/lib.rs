@@ -7,6 +7,7 @@ pub mod backend;
 pub mod chat;
 pub mod chunked;
 pub mod cleanup;
+pub mod codex;
 pub mod embed;
 pub mod fallback;
 pub mod followup;

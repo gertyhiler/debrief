@@ -138,6 +138,18 @@ pub fn post_process_with(app: &AppHandle, mut meeting: Meeting, opts: PostOpts) 
             return;
         }
     };
+    let external_file = settings.final_whisper_file.as_deref().filter(|_| opts.asr_model.is_none());
+    let external_engine = if let Some(path) = external_file {
+        match state.whisper_file(path) {
+            Some(engine) => Some(engine),
+            None => {
+                fail(&state, &mut meeting, &emit, format!("Could not load the selected Whisper file: {}. Select a compatible file in Settings and retry.", path.display()));
+                return;
+            }
+        }
+    } else {
+        None
+    };
     // Speaker detection does not need the transcript: run it now, in parallel
     // with whisper (sidecar processes on the CPU; whisper on the GPU where there is one).
     let diar_job = settings.diarize_enabled.then(|| {
@@ -147,10 +159,10 @@ pub fn post_process_with(app: &AppHandle, mut meeting: Meeting, opts: PostOpts) 
     // On CPU-only machines the tier's model may be too slow for a long recording;
     // pick the best downloaded model that finishes in reasonable time (measured per machine).
     let audio_ms = (pcm.len() as i64) * 1000 / 16_000;
-    if opts.asr_model.is_none() {
+    if opts.asr_model.is_none() && external_file.is_none() {
         quality_id = crate::asr_pick::pick(&state, &quality_id, audio_ms);
     }
-    let mut captions = match state.whisper_or_any(&[&quality_id, &live_id]) {
+    let mut captions = match external_engine.or_else(|| state.whisper_or_any(&[&quality_id, &live_id])) {
         Some(engine) => {
             let t0 = std::time::Instant::now();
             match engine.transcribe_with(&pcm, 0, settings.language.as_deref(), true, 80) {
@@ -209,7 +221,7 @@ pub fn post_process_with(app: &AppHandle, mut meeting: Meeting, opts: PostOpts) 
     emit("cleanup", 0.75, None);
 
     // 4. LLM cleanup, retrieval chunks, summary.
-    if settings.cleanup_enabled && !segs.is_empty() {
+    if settings.cleanup_enabled && !settings.uses_codex() && !segs.is_empty() {
         run_cleanup(app, &meeting.id);
     }
     if let Err(e) = state.store.rebuild_chunks(&meeting.id) {
@@ -221,8 +233,9 @@ pub fn post_process_with(app: &AppHandle, mut meeting: Meeting, opts: PostOpts) 
     }
     if settings.summary_enabled && !segs.is_empty() {
         run_summary(app, &meeting.id, None);
+    } else {
+        emit("done", 1.0, None);
     }
-    emit("done", 1.0, None);
     if settings.webhook_enabled {
         match crate::webhook::fire(app, &meeting.id) {
             Ok(status) => log::info!("webhook delivered ({status})"),
@@ -410,6 +423,9 @@ pub fn run_deferred_ai(app: AppHandle) {
     std::thread::spawn(move || {
         let state = app.state::<AppState>();
         let settings = state.settings.read().clone();
+        if settings.uses_codex() {
+            return;
+        }
         let todo: Vec<String> = state
             .store
             .list_meetings()

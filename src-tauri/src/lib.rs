@@ -137,6 +137,7 @@ pub fn run() {
             commands::settings::test_webhook,
             commands::models::probe_hardware,
             commands::models::list_models,
+            commands::models::validate_whisper_file,
             commands::models::download_model,
             commands::models::cancel_download,
             commands::models::remove_model,

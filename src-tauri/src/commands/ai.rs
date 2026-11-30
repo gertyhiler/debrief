@@ -53,9 +53,6 @@ pub fn get_summary(state: State<AppState>, id: String) -> CmdResult<Option<Summa
 pub fn generate_summary(app: AppHandle, id: String, template_id: Option<String>) -> CmdResult<()> {
     let state = app.state::<AppState>();
     state.store.get_meeting(&id).map_err(err)?.ok_or("meeting not found")?;
-    if state.llm().is_none() {
-        return Err("No language model available. Download one in Settings or connect an endpoint.".into());
-    }
     let app2 = app.clone();
     std::thread::spawn(move || pipeline::run_summary(&app2, &id, template_id.as_deref()));
     Ok(())

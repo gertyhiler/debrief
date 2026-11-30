@@ -5,7 +5,7 @@ use hark_llm::LlmBackend;
 use hark_models::{Catalog, Hardware};
 use hark_store::Store;
 use parking_lot::{Mutex, RwLock};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
@@ -44,8 +44,8 @@ pub struct AppState {
     pub downloads: Mutex<HashMap<String, Arc<AtomicBool>>>,
     /// Streaming chat replies in flight, by chat id.
     pub chat_cancels: Mutex<HashMap<String, Arc<AtomicBool>>>,
-    /// Per-meeting counter bumped on every speaker rename; lets the delayed
-    /// summary refresh run once after a burst of renames.
+    pub summary_jobs: Mutex<HashSet<String>>,
+    /// Lets the delayed summary refresh run once after a burst of speaker renames.
     pub rename_seq: Mutex<HashMap<String, u64>>,
     /// LAN share server, running only while at least one share is enabled.
     pub share_server: Mutex<Option<hark_share::ShareServerHandle>>,
@@ -77,6 +77,7 @@ impl AppState {
             diarize_bin: find_sidecar("hark-diarize"),
             downloads: Mutex::new(HashMap::new()),
             chat_cancels: Mutex::new(HashMap::new()),
+            summary_jobs: Mutex::new(HashSet::new()),
             rename_seq: Mutex::new(HashMap::new()),
             live_feed: Mutex::new(None),
             busy: std::sync::atomic::AtomicUsize::new(0),
@@ -99,6 +100,19 @@ impl AppState {
 
     /// Get or load a whisper engine for `model_id`. `None` if the model isn't downloaded.
     pub fn whisper(&self, model_id: &str) -> Option<Arc<WhisperEngine>> {
+        let path = self.model_file(model_id)?;
+        self.load_whisper(model_id, &path)
+    }
+
+    pub fn whisper_file(&self, path: &std::path::Path) -> Option<Arc<WhisperEngine>> {
+        let path = path.canonicalize().ok()?;
+        if !path.is_file() {
+            return None;
+        }
+        self.load_whisper(&format!("file:{}", path.display()), &path)
+    }
+
+    fn load_whisper(&self, model_id: &str, path: &std::path::Path) -> Option<Arc<WhisperEngine>> {
         {
             let mut e = self.engines.lock();
             if let Some(w) = e.whisper.get(model_id).cloned() {
@@ -106,10 +120,9 @@ impl AppState {
                 return Some(w);
             }
         }
-        let path = self.model_file(model_id)?;
         let use_gpu = self.hardware.gpu.is_some();
         log::info!("loading whisper {model_id} from {}", path.display());
-        match WhisperEngine::load(&path, use_gpu) {
+        match WhisperEngine::load(path, use_gpu) {
             Ok(w) => {
                 let w = Arc::new(w.tagged(model_id));
                 let mut e = self.engines.lock();

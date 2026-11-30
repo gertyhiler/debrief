@@ -18,3 +18,5 @@ thiserror.workspace = true
 tracing.workspace = true
 parking_lot.workspace = true
 encoding_rs = "0.8"
+
+tempfile.workspace = true

@@ -46,13 +46,13 @@ pub fn list_models(state: State<AppState>) -> Vec<ModelRow> {
         .iter()
         .map(|spec| {
             let mut roles = Vec::new();
-            if spec.id == live {
+            if spec.id == live && settings.live_whisper_file.as_ref().is_none_or(|path| !path.is_file()) {
                 roles.push("live");
             }
-            if spec.id == quality {
+            if spec.id == quality && settings.final_whisper_file.as_ref().is_none_or(|path| !path.is_file()) {
                 roles.push("quality");
             }
-            if spec.id == llm {
+            if spec.id == llm && !settings.uses_codex() {
                 roles.push("llm");
             }
             if state.catalog.common_ids().iter().any(|c| c == &spec.id) {
@@ -139,4 +139,18 @@ pub fn remove_model(state: State<AppState>, id: String) -> CmdResult<()> {
         std::fs::remove_file(&p).map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+/// Validate a user-selected file using the same format and loader as transcription.
+#[tauri::command]
+pub async fn validate_whisper_file(app: AppHandle, path: std::path::PathBuf) -> CmdResult<std::path::PathBuf> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = path.canonicalize().map_err(|_| "The Whisper file could not be opened.")?;
+        if app.state::<AppState>().whisper_file(&path).is_none() {
+            return Err("Choose a whisper.cpp model file that Debrief can load.".into());
+        }
+        Ok(path)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }

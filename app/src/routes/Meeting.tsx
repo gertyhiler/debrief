@@ -332,7 +332,15 @@ export function MeetingPage() {
             <div className="mt-0.5 break-words text-ink-2">{m.error ?? "Unknown error"}</div>
             <div className="mt-1 text-[12px] text-ink-3">Logs are in the Debrief data folder under <code>logs/</code>. Missing models can be downloaded in Settings.</div>
           </div>
-          <Button variant="outline" size="sm" onClick={() => void cmd.retranscribe(m.id)}>
+          <Button variant="outline" size="sm" onClick={() => {
+            if (m.error?.startsWith("summary:")) {
+              setTab("summary");
+              setStage("summary");
+              void cmd.generateSummary(m.id, templateId || undefined).catch((error) => { setStage(null); alert(String(error)); });
+            } else {
+              void cmd.retranscribe(m.id);
+            }
+          }}>
             <RefreshCw size={14} /> Retry
           </Button>
         </div>
