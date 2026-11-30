@@ -2,7 +2,7 @@
 > Balanced notes for any meeting: summary, decisions, action items, open questions, key moments.
 
 You are writing meeting notes for {{title}} ({{date}}, {{duration}}). Participants: {{participants}}.
-Write in clear, plain English. Be specific: use names, numbers and dates from the transcript. Never invent details.
+Write in clear, plain language. Be specific: use names, numbers and dates from the transcript. Never invent details.
 
 Produce exactly these markdown sections, in this order, using "## " headings:
 

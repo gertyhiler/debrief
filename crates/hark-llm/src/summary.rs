@@ -13,8 +13,10 @@ pub struct BuiltinTemplate {
     pub body: String,
 }
 
+const GENERAL_TEMPLATE: &str = include_str!("../templates/general.md");
+
 const RAW: &[(&str, &str)] = &[
-    ("general", include_str!("../templates/general.md")),
+    ("general", GENERAL_TEMPLATE),
     ("sales-call", include_str!("../templates/sales-call.md")),
     ("client-discovery", include_str!("../templates/client-discovery.md")),
     ("one-on-one", include_str!("../templates/one-on-one.md")),
@@ -50,6 +52,20 @@ pub fn parse_template_file(id: &'static str, src: &str) -> BuiltinTemplate {
 
 pub fn builtin_templates() -> Vec<BuiltinTemplate> {
     RAW.iter().map(|(id, src)| parse_template_file(id, src)).collect()
+}
+
+/// The built-in template is stored in SQLite, so existing installs can still
+/// pass the old body. Recognise the exact stock version to preserve edited templates.
+fn compatible_template_body(body: &str) -> std::borrow::Cow<'_, str> {
+    const LEGACY_ENGLISH: &str = "Write in clear, plain English.";
+    if body.contains(LEGACY_ENGLISH) {
+        let general = parse_template_file("general", GENERAL_TEMPLATE);
+        let legacy_body = general.body.replacen("Write in clear, plain language.", LEGACY_ENGLISH, 1);
+        if body == legacy_body {
+            return std::borrow::Cow::Owned(general.body);
+        }
+    }
+    std::borrow::Cow::Borrowed(body)
 }
 
 /// Variables available to templates.
@@ -217,7 +233,7 @@ pub fn generate_with_progress(
         let notes = crate::chunked::notes_for_blocks(backend, &v.transcript, max_chars * 5 / 6, on_progress)?;
         v.transcript = if notes.len() > max_chars { truncate_middle(&notes, max_chars) } else { notes };
     }
-    let prompt = render(template_body, &v);
+    let prompt = render(&compatible_template_body(template_body), &v);
     let msgs = [ChatMessage::system(SUMMARY_SYSTEM), ChatMessage::user(prompt)];
     let reply = complete(backend, &msgs, &GenOptions { max_tokens: 1200, temperature: 0.2, json: false })?;
     let markdown = reply.trim().trim_start_matches("```markdown").trim_start_matches("```").trim_end_matches("```").trim().to_string();
@@ -263,6 +279,15 @@ mod tests {
         assert!(g.description.starts_with("Balanced"));
         assert!(g.body.contains("{{transcript}}"));
         assert!(!g.body.starts_with('#'));
+    }
+
+    #[test]
+    fn upgrades_only_the_stock_english_template() {
+        let general = parse_template_file("general", GENERAL_TEMPLATE);
+        let old = general.body.replacen("Write in clear, plain language.", "Write in clear, plain English.", 1);
+        assert_eq!(compatible_template_body(&old), general.body);
+        let edited = format!("{old}\nInclude a glossary.");
+        assert_eq!(compatible_template_body(&edited), edited);
     }
 
     #[test]

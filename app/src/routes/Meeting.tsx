@@ -23,8 +23,6 @@ const STAGE_LABEL: Record<string, string> = {
   diarize: "Detecting speakers",
   cleanup: "Cleaning up the transcript",
   embed: "Indexing for search",
-  title: "Naming the meeting",
-  summary: "Writing the summary",
 };
 
 export function MeetingPage() {
@@ -101,7 +99,7 @@ export function MeetingPage() {
     load();
     return subscribe("processing", (p) => {
       if (p.meeting_id !== id) return;
-      setStage(p.stage === "done" || p.stage === "failed" ? null : p.stage);
+      setStage(p.stage === "done" || p.stage === "failed" ? null : p.stage === "title" ? "summary" : p.stage);
       setProgress(p.progress);
       if (p.stage === "done" || p.stage === "failed" || p.stage === "title") load();
     });
@@ -338,7 +336,7 @@ export function MeetingPage() {
           </Button>
         </div>
       )}
-      {processing && (
+      {processing && !summaryBusy && (
         <div className="mb-5 flex items-center gap-3 rounded-lg border border-line bg-canvas-2 px-4 py-2.5 text-[13px] text-ink-2">
           <Spinner className="h-3.5 w-3.5" />
           <span>{STAGE_LABEL[stage ?? ""] ?? stage ?? "Processing"}</span>
@@ -398,7 +396,7 @@ export function MeetingPage() {
             {tab === "transcript" && recording && (
               <span className="inline-flex items-center gap-2 text-[12px] text-ember"><span className="h-2 w-2 animate-pulse rounded-full bg-ember" /> recording</span>
             )}
-            {tab === "transcript" && !recording && (processing ? (
+            {tab === "transcript" && !recording && (processing && !summaryBusy ? (
               <span className="inline-flex items-center gap-2 text-[12px] text-ink-3"><Spinner className="h-3 w-3" /> {stage ?? "processing"}</span>
             ) : hasClean ? (
               <span className="inline-flex rounded-md bg-canvas-3 p-0.5 text-[11px] font-medium">
