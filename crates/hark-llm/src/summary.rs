@@ -56,16 +56,11 @@ pub fn builtin_templates() -> Vec<BuiltinTemplate> {
 
 /// The built-in template is stored in SQLite, so existing installs can still
 /// pass the old body. Recognise the exact stock version to preserve edited templates.
-fn compatible_template_body(body: &str) -> std::borrow::Cow<'_, str> {
+fn stock_general_body(body: &str) -> Option<String> {
     const LEGACY_ENGLISH: &str = "Write in clear, plain English.";
-    if body.contains(LEGACY_ENGLISH) {
-        let general = parse_template_file("general", GENERAL_TEMPLATE);
-        let legacy_body = general.body.replacen("Write in clear, plain language.", LEGACY_ENGLISH, 1);
-        if body == legacy_body {
-            return std::borrow::Cow::Owned(general.body);
-        }
-    }
-    std::borrow::Cow::Borrowed(body)
+    let general = parse_template_file("general", GENERAL_TEMPLATE);
+    let legacy_body = general.body.replacen("Write in clear, plain language.", LEGACY_ENGLISH, 1);
+    (body == general.body || body == legacy_body).then_some(general.body)
 }
 
 /// Variables available to templates.
@@ -213,6 +208,11 @@ pub struct SummaryResult {
 
 pub const SUMMARY_SYSTEM: &str = "You write precise, faithful meeting notes from transcripts. Follow the requested section structure exactly and output markdown only. Write in the same language as the transcript.";
 
+const GENERAL_SUMMARY_SYSTEM: &str = "You write precise, faithful meeting notes from transcripts. Output Markdown only. \
+Keep the section headings exactly as specified by the template; they are labels. \
+Write all prose and bullet points in the primary language spoken in the timestamped transcript, regardless of the language of the headings or examples. \
+For a Russian transcript, write the notes in Russian (по-русски), keeping only the requested headings as written.";
+
 /// Render the template and ask the model. Transcripts longer than `max_chars`
 /// are first condensed block-by-block (see `chunked`) so nothing is dropped.
 pub fn generate(backend: &dyn LlmBackend, template_body: &str, vars: &TemplateVars, max_chars: usize) -> Result<SummaryResult, LlmError> {
@@ -233,8 +233,17 @@ pub fn generate_with_progress(
         let notes = crate::chunked::notes_for_blocks(backend, &v.transcript, max_chars * 5 / 6, on_progress)?;
         v.transcript = if notes.len() > max_chars { truncate_middle(&notes, max_chars) } else { notes };
     }
-    let prompt = render(&compatible_template_body(template_body), &v);
-    let msgs = [ChatMessage::system(SUMMARY_SYSTEM), ChatMessage::user(prompt)];
+    let (system, prompt) = match stock_general_body(template_body) {
+        Some(body) => (
+            GENERAL_SUMMARY_SYSTEM,
+            format!(
+                "{}\n\nEnd of transcript. Use its spoken language for every section's content. If the speakers spoke Russian, write the entire content по-русски. The headings are format labels.",
+                render(&body, &v),
+            ),
+        ),
+        None => (SUMMARY_SYSTEM, render(template_body, &v)),
+    };
+    let msgs = [ChatMessage::system(system), ChatMessage::user(prompt)];
     let reply = complete(backend, &msgs, &GenOptions { max_tokens: 1200, temperature: 0.2, json: false })?;
     let markdown = reply.trim().trim_start_matches("```markdown").trim_start_matches("```").trim_end_matches("```").trim().to_string();
     let structured = parse_sections(&markdown);
@@ -285,9 +294,10 @@ mod tests {
     fn upgrades_only_the_stock_english_template() {
         let general = parse_template_file("general", GENERAL_TEMPLATE);
         let old = general.body.replacen("Write in clear, plain language.", "Write in clear, plain English.", 1);
-        assert_eq!(compatible_template_body(&old), general.body);
+        assert_eq!(stock_general_body(&old).as_deref(), Some(general.body.as_str()));
+        assert_eq!(stock_general_body(&general.body).as_deref(), Some(general.body.as_str()));
         let edited = format!("{old}\nInclude a glossary.");
-        assert_eq!(compatible_template_body(&edited), edited);
+        assert_eq!(stock_general_body(&edited), None);
     }
 
     #[test]
