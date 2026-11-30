@@ -59,6 +59,7 @@ pub fn status_payload(state: &AppState) -> RecordingStatePayload {
 fn emit_state(app: &AppHandle) {
     let state = app.state::<AppState>();
     let _ = app.emit(events::RECORDING_STATE, status_payload(&state));
+    crate::tray::refresh(app);
 }
 
 pub fn start(app: &AppHandle, opts: StartOptions) -> Result<Meeting, String> {
@@ -220,8 +221,10 @@ pub fn start(app: &AppHandle, opts: StartOptions) -> Result<Meeting, String> {
     state.refresh_priority();
     state.detection_paused.store(true, Ordering::SeqCst);
     spawn_participant_sampler(app.clone(), meeting.id.clone(), opts.app.clone());
-    log::info!("recorder: showing record bar");
     windows::hide_popup(app);
+    #[cfg(target_os = "macos")]
+    crate::tray::clear_offer(app);
+    #[cfg(not(target_os = "macos"))]
     windows::show_recordbar(app);
     emit_state(app);
     log::info!("recorder: started {}", meeting.id);
@@ -237,6 +240,8 @@ pub fn open_picker(app: &AppHandle) {
     if state.recording.lock().is_some() {
         return;
     }
+    #[cfg(target_os = "macos")]
+    crate::tray::clear_offer(app);
     let _ = app.emit(
         events::DETECTION,
         events::DetectionPayload {
@@ -247,7 +252,7 @@ pub fn open_picker(app: &AppHandle) {
             event: crate::calendar::current_event(&state).map(|e| e.title),
         },
     );
-    windows::show_popup_near(app, 0, true);
+    windows::expand_popup(app);
 }
 
 /// A stream died (device switched, unplugged, or invalidated by Windows):
@@ -435,6 +440,7 @@ pub fn stop(app: &AppHandle) -> Result<Meeting, String> {
     state.detection_paused.store(false, Ordering::SeqCst);
     active.notes_stop.store(true, Ordering::Relaxed);
     windows::hide_recordbar(app);
+    crate::tray::refresh(app);
 
     let out = active.recorder.take().ok_or("recorder missing")?.stop().map_err(|e| e.to_string())?;
     if let Some(v) = active.video.take() {

@@ -18,7 +18,7 @@ export function Popup() {
   const isWindows = navigator.userAgent.includes("Windows");
   const isMac = navigator.userAgent.includes("Mac");
   const compact = isMac && !manual && !reviewing;
-  const countdown = !manual && (!isMac || compact);
+  const countdown = !manual && !isMac;
   const drag = isMac ? undefined : "";
   // Audio: only the chosen window's app, or everything the computer plays. On a Mac the
   // per-app tap misses browser calls in Safari (its audio plays from a system process), so
@@ -120,7 +120,7 @@ export function Popup() {
 
   if (compact) {
     return (
-      <div role="dialog" aria-label="Meeting detected" className="flex h-full items-center gap-2 rounded-full border border-line-2 bg-canvas px-2 pr-2.5">
+      <div role="dialog" aria-label="Meeting detected" className="flex h-full items-center gap-2 rounded-2xl border border-line bg-canvas px-2 pr-2.5">
         <span className="ml-2 h-2 w-2 shrink-0 rounded-full bg-moss" aria-hidden="true" />
         <div className="min-w-0 flex-1 leading-tight">
           <div className="truncate text-[13px] font-semibold text-ink">{det.app === "unknown" ? det.label : `${det.label} detected`}</div>
@@ -137,7 +137,7 @@ export function Popup() {
   }
 
   return (
-    <div role="dialog" aria-label={manual ? det.label : `${det.label} detected. Record?`} className={cn("flex h-full flex-col border bg-canvas p-4", isMac ? "rounded-[20px] border-line-2" : "rounded-xl border-line shadow-float")} data-tauri-drag-region={drag}>
+    <div role="dialog" aria-label={manual ? det.label : `${det.label} detected. Record?`} className={cn("flex h-full flex-col border bg-canvas p-4", isMac ? "rounded-2xl border-line" : "rounded-xl border-line shadow-float")} data-tauri-drag-region={drag}>
       <div className="flex items-start justify-between gap-3" data-tauri-drag-region={drag}>
         <div className="min-w-0" data-tauri-drag-region={drag}>
           <div className="flex items-center gap-2 text-[14px] font-semibold text-ink">

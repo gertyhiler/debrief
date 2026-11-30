@@ -94,6 +94,10 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            #[cfg(target_os = "macos")]
+            if matches!(event, WindowEvent::Focused(false)) && matches!(window.label(), "recordbar" | "popup") {
+                let _ = window.hide();
+            }
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let app = window.app_handle();
                 let close_to_tray = app.state::<AppState>().settings.read().close_to_tray;

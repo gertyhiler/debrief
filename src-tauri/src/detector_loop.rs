@@ -1,13 +1,19 @@
-//! Background loop: every 2 s, look for a meeting app; on a new sighting emit
-//! `detection` and show the popup. Never records on its own.
+//! Detects meeting apps in the background and offers to record. On macOS,
+//! the offer is surfaced in the menu bar until the user opens it.
 
-use crate::events::{self, DetectionPayload};
+use crate::events::DetectionPayload;
+#[cfg(not(target_os = "macos"))]
+use crate::events;
+#[cfg(target_os = "macos")]
+use crate::tray;
 use crate::state::AppState;
 use crate::windows;
 use hark_detect::{AudioActivity, Debouncer, Detected, PatternSet};
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
+#[cfg(not(target_os = "macos"))]
+use tauri::Emitter;
 
 const POLL: Duration = Duration::from_secs(2);
 const AUDIO_PROBE_EVERY: Duration = Duration::from_secs(10);
@@ -31,7 +37,10 @@ fn run(app: AppHandle) {
         std::thread::sleep(POLL);
         let state = app.state::<AppState>();
         let settings = state.settings.read().clone();
-        if !settings.detection_enabled || state.detection_paused.load(Ordering::SeqCst) {
+        let enabled = settings.detection_enabled && !state.detection_paused.load(Ordering::SeqCst);
+        #[cfg(target_os = "macos")]
+        tray::expire_offer(&app, enabled);
+        if !enabled {
             debouncer.reset();
             activity.reset();
             continue;
@@ -78,17 +87,20 @@ fn run(app: AppHandle) {
 
         if let Some(d) = debouncer.observe(now, det.as_ref()) {
             log::info!("meeting detected: {} ({})", d.label, d.title);
-            let _ = app.emit(
-                events::DETECTION,
-                DetectionPayload {
-                    app: d.app.clone(),
-                    label: d.label.clone(),
-                    title: d.title.clone(),
-                    confidence: d.confidence,
-                    event: crate::calendar::current_event(&app.state::<AppState>()).map(|e| e.title),
-                },
-            );
-            windows::show_popup_near(&app, d.hwnd, false);
+            let detection = DetectionPayload {
+                app: d.app.clone(),
+                label: d.label.clone(),
+                title: d.title.clone(),
+                confidence: d.confidence,
+                event: crate::calendar::current_event(&state).map(|e| e.title),
+            };
+            #[cfg(target_os = "macos")]
+            tray::offer_meeting(&app, detection);
+            #[cfg(not(target_os = "macos"))]
+            {
+                let _ = app.emit(events::DETECTION, detection);
+                windows::show_legacy_popup(&app, d.hwnd);
+            }
         }
     }
 }

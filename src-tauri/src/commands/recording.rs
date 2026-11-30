@@ -2,7 +2,6 @@ use super::CmdResult;
 use crate::events::RecordingStatePayload;
 use crate::recorder::{self, StartOptions};
 use crate::state::AppState;
-use crate::tray;
 use crate::windows;
 use hark_store::Meeting;
 use std::time::{Duration, Instant};
@@ -13,9 +12,7 @@ use tauri::{AppHandle, Manager};
 #[tauri::command]
 pub async fn start_recording(app: AppHandle, opts: Option<StartOptions>) -> CmdResult<Meeting> {
     tauri::async_runtime::spawn_blocking(move || {
-        let m = recorder::start(&app, opts.unwrap_or_default())?;
-        tray::refresh(&app);
-        Ok(m)
+        recorder::start(&app, opts.unwrap_or_default())
     })
     .await
     .map_err(|e| e.to_string())?
@@ -24,9 +21,7 @@ pub async fn start_recording(app: AppHandle, opts: Option<StartOptions>) -> CmdR
 #[tauri::command]
 pub async fn stop_recording(app: AppHandle) -> CmdResult<Meeting> {
     tauri::async_runtime::spawn_blocking(move || {
-        let m = recorder::stop(&app)?;
-        tray::refresh(&app);
-        Ok(m)
+        recorder::stop(&app)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -87,6 +82,8 @@ pub fn dismiss_detection(app: AppHandle, app_id: String, mode: String) -> CmdRes
         }
         _ => {}
     }
+    #[cfg(target_os = "macos")]
+    crate::tray::clear_offer(&app);
     windows::hide_popup(&app);
     Ok(())
 }

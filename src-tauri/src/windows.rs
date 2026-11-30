@@ -62,21 +62,26 @@ pub fn picker_is_focused(app: &AppHandle) -> bool {
     window(app, "popup").is_some_and(|w| w.is_focused().unwrap_or(false))
 }
 
-/// Display the manual picker or the automatic meeting offer.
-pub fn show_popup_near(app: &AppHandle, hwnd: isize, manual: bool) {
-    #[cfg(target_os = "macos")]
-    {
-        let _ = hwnd;
-        if manual {
-            expand_popup(app);
-        } else if let Some(w) = window(app, "popup") {
-            macos::show_island(w, NSSize::new(400.0, 52.0), false);
+#[cfg(target_os = "macos")]
+pub fn hide_visible_picker(app: &AppHandle) -> bool {
+    if let Some(w) = window(app, "popup") {
+        if w.is_visible().unwrap_or(false) {
+            let _ = w.hide();
+            return true;
         }
     }
+    false
+}
 
-    #[cfg(not(target_os = "macos"))]
-    let _ = manual;
-    #[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "macos")]
+pub fn show_meeting_offer(app: &AppHandle) {
+    if let Some(w) = window(app, "popup") {
+        macos::show_popover(w, NSSize::new(332.0, 54.0), false);
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn show_legacy_popup(app: &AppHandle, hwnd: isize) {
     if let Some(w) = window(app, "popup") {
         if let Some((x, y, width, height)) = monitor_rect_for_hwnd(hwnd) {
             if let Ok(size) = w.outer_size() {
@@ -95,10 +100,10 @@ pub fn show_popup_near(app: &AppHandle, hwnd: isize, manual: bool) {
 pub fn expand_popup(app: &AppHandle) {
     #[cfg(target_os = "macos")]
     if let Some(w) = window(app, "popup") {
-        macos::show_island(w, NSSize::new(400.0, 212.0), true);
+        macos::show_popover(w, NSSize::new(400.0, 190.0), false);
     }
     #[cfg(not(target_os = "macos"))]
-    let _ = app;
+    show_legacy_popup(app, 0);
 }
 
 pub fn hide_popup(app: &AppHandle) {
@@ -107,16 +112,19 @@ pub fn hide_popup(app: &AppHandle) {
     }
 }
 
+#[cfg(target_os = "macos")]
+pub fn toggle_recording_controls(app: &AppHandle) {
+    if let Some(w) = window(app, "recordbar") {
+        macos::show_popover(w, NSSize::new(320.0, 134.0), true);
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
 pub fn show_recordbar(app: &AppHandle) {
     if let Some(w) = window(app, "recordbar") {
-        #[cfg(target_os = "macos")]
-        macos::show_island(w, NSSize::new(484.0, 52.0), false);
-        #[cfg(not(target_os = "macos"))]
-        {
-            place(&w, false, true);
-            let _ = w.show();
-            let _ = w.set_always_on_top(true);
-        }
+        place(&w, false, true);
+        let _ = w.show();
+        let _ = w.set_always_on_top(true);
     }
 }
 

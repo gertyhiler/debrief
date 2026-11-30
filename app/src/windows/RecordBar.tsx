@@ -1,3 +1,4 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Bookmark, Pause, Play, Square } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Meter } from "@/components/ui";
@@ -5,7 +6,7 @@ import { cn } from "@/lib/cn";
 import { fmtDuration } from "@/lib/format";
 import { cmd, subscribe, type Events, type RecordingState } from "@/lib/ipc";
 
-/** Slim always-on-top bar shown while recording. */
+/** Recording controls opened from the macOS menu bar, or shown while recording on other platforms. */
 export function RecordBar() {
   const [rec, setRec] = useState<RecordingState>({ state: "idle", meeting_id: null, elapsed_ms: 0 });
   const [levels, setLevels] = useState<Events["levels"]>({ mic_db: -100, sys_db: -100 });
@@ -41,6 +42,15 @@ export function RecordBar() {
   const drag = isMac ? undefined : "";
   const paused = rec.state === "paused";
 
+  useEffect(() => {
+    if (!isMac) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") void getCurrentWindow().hide();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isMac]);
+
   const mark = async () => {
     await cmd.markHighlight();
     setMarked(true);
@@ -48,18 +58,28 @@ export function RecordBar() {
   };
 
   return (
-    <div role="region" aria-label="Recording controls" className={cn("flex h-full items-center border backdrop-blur", isMac ? "gap-2 rounded-full border-line-2 bg-canvas px-2" : "gap-3 rounded-xl border-line bg-canvas/95 px-3 shadow-float")} data-tauri-drag-region={drag}>
-      <div className={cn("flex shrink-0 items-center gap-2", isMac ? "ml-2 w-[75px]" : "w-[84px]")} data-tauri-drag-region={drag}>
-        <span className={cn("h-2.5 w-2.5 rounded-full", paused ? "bg-amber" : "rec-dot bg-ember")} />
-        <span className="font-mono text-[13px] font-medium tabular-nums">{fmtDuration(rec.elapsed_ms)}</span>
+    <div
+      role="region"
+      aria-label="Recording controls"
+      className={cn(
+        "h-full border border-line bg-canvas",
+        isMac ? "grid grid-cols-[1fr_auto] grid-rows-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-2xl p-3"
+          : "flex items-center gap-3 rounded-xl bg-canvas/95 px-3 shadow-float backdrop-blur",
+      )}
+      data-tauri-drag-region={drag}
+    >
+      <div className={cn("flex shrink-0 items-center gap-2", !isMac && "w-[84px]")} data-tauri-drag-region={drag}>
+        <span className={cn("h-2.5 w-2.5 rounded-full", paused ? "bg-amber" : "rec-dot bg-ember")} aria-hidden="true" />
+        {isMac && <span className="text-[13px] font-semibold">{paused ? "Paused" : "Recording"}</span>}
+        <span className={cn("font-mono text-[13px] font-medium tabular-nums", isMac && "text-ink-3")}>{fmtDuration(rec.elapsed_ms)}</span>
       </div>
-      <div className={cn("flex shrink-0 flex-col gap-1", isMac ? "w-[44px]" : "w-[70px]")}>
+      <div className={cn("flex shrink-0 flex-col gap-1", isMac ? "w-12" : "w-[70px]")} aria-label="Audio levels">
         <Meter db={levels.mic_db} />
         <Meter db={levels.sys_db} />
       </div>
-      <div className="min-w-0 flex-1 text-[12px] leading-4 text-ink-2" data-tauri-drag-region={drag}>
+      <div className={cn("min-w-0 text-[12px] leading-4 text-ink-2", isMac ? "col-span-2" : "flex-1")} data-tauri-drag-region={drag}>
         {captions.length === 0 ? (
-          <span className="text-ink-3">{paused ? "Paused" : "Listening..."}</span>
+          <span className="text-ink-3">{paused ? (isMac ? null : "Paused") : "Listening..."}</span>
         ) : (
           captions.map((c, i) => (
             <div key={`${c.start_ms}-${i}`} aria-live={i === captions.length - 1 ? "polite" : undefined} className={cn("truncate", i === captions.length - 1 ? "text-ink" : "text-ink-3")}>
@@ -68,7 +88,7 @@ export function RecordBar() {
           ))
         )}
       </div>
-      <div className="flex shrink-0 items-center gap-1">
+      <div className={cn("flex shrink-0 items-center gap-1", isMac && "col-span-2 justify-end")}>
         <IconBtn title="Mark highlight" onClick={() => void mark()} className={marked ? "text-amber" : ""}>
           <Bookmark size={15} fill={marked ? "currentColor" : "none"} />
         </IconBtn>
